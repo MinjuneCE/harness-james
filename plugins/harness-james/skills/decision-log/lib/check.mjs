@@ -20,8 +20,10 @@ export function summarize(ledger) {
   const known = (n) => byNumber.has(n) || Boolean(prior && n >= prior.from && n <= prior.to);
   const valid = [...byNumber.values()].filter((d) => !supersededBy.has(d.n)).sort((a, b) => b.n - a.n);
   const resolved = new Set(ledger.decisions.flatMap((d) => d.resolves));
-  const openProposals = ledger.proposals.filter((p) => !resolved.has(p.n));
-  return { byNumber, duplicates, supersededBy, prior, latest, known, valid, openProposals };
+  const withdrawn = new Set(ledger.withdrawn || []);
+  const openProposals = ledger.proposals.filter((p) => !resolved.has(p.n) && !withdrawn.has(p.n));
+  const withdrawnProposals = ledger.proposals.filter((p) => !resolved.has(p.n) && withdrawn.has(p.n));
+  return { byNumber, duplicates, supersededBy, prior, latest, known, valid, openProposals, withdrawnProposals };
 }
 
 export function renderTable(summary) {
@@ -84,7 +86,7 @@ function ledgerItems(ledger, s) {
 
   if (s.openProposals.length) {
     items.push({
-      level: "INFO", id: "proposal", target: "", summary: `사용자 답을 기다리는 제안 ${s.openProposals.length}건`,
+      level: "INFO", id: "proposal", target: "", summary: `사용자 답을 기다리는 제안 ${s.openProposals.length}건${s.withdrawnProposals.length ? ` (거둔 제안 ${s.withdrawnProposals.map((p) => `P${p.n}`).join(", ")})` : ""}`,
       details: s.openProposals.map((p) => `P${p.n} (${p.line}줄) ${p.text}`),
     });
   }

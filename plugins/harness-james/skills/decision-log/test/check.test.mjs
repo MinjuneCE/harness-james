@@ -106,3 +106,10 @@ test("답을 기다리는 제안만 INFO로 남는다", () => {
   const items = run(ledgerOf("- D1 하나\n  - 제안: P1\n- P2 둘째 제안\n- P1 첫 제안\n", "| 번호 | 결정 | 반영 |\n|---|---|---|\n| D1 | 하나 | |\n"), []);
   assert.deepEqual(pick(items, "proposal")[0].details, ["P2 (13줄) 둘째 제안"]);
 });
+
+test("거둔 제안 줄에 적힌 제안은 답을 기다리는 목록에서 빠진다", () => {
+  const text = ledgerOf("### 뒤 묶음\n\n거둔 제안: P2 — 묻지 않고 spec의 가정으로 둔다\n\n- P3 셋째 물음\n\n### 앞 묶음\n\n- P2 둘째 물음\n  - 추천: 가\n- P1 첫째 물음\n");
+  const [proposal] = pick(run(text, []), "proposal");
+  assert.match(proposal.summary, /제안 2건 \(거둔 제안 P2\)/);
+  assert.deepEqual(proposal.details.map((d) => d.slice(0, 2)), ["P3", "P1"]);
+});

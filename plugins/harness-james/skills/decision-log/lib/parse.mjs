@@ -11,6 +11,8 @@ const HEADING = /^(#{1,6})\s+(.*)$/;
 const TABLE_TITLE = /유효한 결정/;
 const TABLE_ROW = /^\|\s*\**D(\d{1,4})\**\s*\|/;
 const PRIOR = /^이전 기록\s*[:：](.*)$/;
+const WITHDRAWN = /^거둔 제안\s*[:：](.*)$/;
+const PROPOSAL = /(?<![A-Za-z0-9_])P(\d{1,4})(?![A-Za-z0-9_])/g;
 const DOC_HEADER = /반영한 결정\**\s*[:：]\**\s*(.*)$/;
 const FILE_REF = /[A-Za-z0-9_.\/-]+\.(?:md|ya?ml|json|graphql|sql|mjs)(?![A-Za-z0-9_])/g;
 const DOC_HEADER_WITHIN = 40;
@@ -67,7 +69,7 @@ export function citedNumbers({ singles, ranges }) {
 
 export function parseLedger(text) {
   const lines = maskNonProse(text);
-  const ledger = { decisions: [], proposals: [], tableRows: [], table: null, prior: null };
+  const ledger = { decisions: [], proposals: [], withdrawn: [], tableRows: [], table: null, prior: null };
   let inTable = false;
   let session = null;
   let entry = null;
@@ -91,6 +93,12 @@ export function parseLedger(text) {
       const cited = citations(prior[1]);
       if (cited.ranges.length) ledger.prior = { from: cited.ranges[0][0], to: cited.ranges[0][1] };
       else if (cited.singles.length) ledger.prior = { from: 1, to: Math.max(...cited.singles) };
+      return;
+    }
+    const withdrawn = !inTable && WITHDRAWN.exec(line);
+    if (withdrawn) {
+      ledger.withdrawn.push(...[...withdrawn[1].matchAll(PROPOSAL)].map((m) => Number(m[1])));
+      entry = null;
       return;
     }
     if (inTable) {
@@ -120,7 +128,7 @@ export function parseLedger(text) {
     if (label === "대체") entry.supersedes.push(...citedNumbers(citations(value)));
     else if (label === "일부 대체") entry.partial.push(...citedNumbers(citations(value)));
     else if (label === "반영") entry.reflects.push(...(value.match(FILE_REF) || []));
-    else entry.resolves.push(...[...value.matchAll(/(?<![A-Za-z0-9_])P(\d{1,4})(?![A-Za-z0-9_])/g)].map((m) => Number(m[1])));
+    else entry.resolves.push(...[...value.matchAll(PROPOSAL)].map((m) => Number(m[1])));
   });
   if (ledger.table && ledger.table.end === null) ledger.table.end = lines.length;
   return ledger;
