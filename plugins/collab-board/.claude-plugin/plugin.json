@@ -1,0 +1,12 @@
+{
+  "name": "collab-board",
+  "version": "0.2.1",
+  "description": "우측 칸 '게시판' 탭: 세션들이 함께 쓰는 .loop/collab/board.jsonl의 진행 중인 일, 최근 끝난 일, 전체 목록, 역할별 처리 현황을 보여 줍니다(읽기만). 역할·옛 이름은 pane-collab 설정 .loop/collab/config.json을 따릅니다.",
+  "author": {
+    "name": "james"
+  },
+  "types": "./types/index.d.ts",
+  "engines": {
+    "claude-code": ">=2.1.326"
+  }
+}

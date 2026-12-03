@@ -24,6 +24,11 @@
       "name": "code-conventions",
       "source": "./plugins/code-conventions",
       "description": "프로젝트에 묶이지 않은 코드 컨벤션(공통·서버·화면 코드 규칙, 스택 문서 예시 둘)과, 그 요약을 설정 폴더의 rules/에 깔아 파일 종류마다 자동으로 읽히게 하는 설치 스킬"
+    },
+    {
+      "name": "collab-board",
+      "source": "./plugins/collab-board",
+      "description": "우측 칸 '게시판' 탭: pane-collab 공용 게시판(.loop/collab/board.jsonl)의 진행 중인 일, 최근 끝난 일, 전체 목록, 역할별 처리 현황을 보여 줍니다(읽기만)."
     }
   ]
 }
