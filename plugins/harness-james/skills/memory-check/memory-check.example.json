@@ -1,0 +1,23 @@
+{
+  "alwaysOn": [
+    "user_profile.md",
+    "feedback_ask_before_push.md",
+    "feedback_ask_before_destructive_commands.md"
+  ],
+  "limits": {
+    "bytes": 25000,
+    "lines": 200
+  },
+  "budget": {
+    "indexBytes": 10000,
+    "hubBytes": 8192,
+    "unfiledLines": 15
+  },
+  "staleDays": 30,
+  "duplicateMinScore": 0.5,
+  "layout": {
+    "hubPrefix": "hub_",
+    "crossHeading": "Also applies here",
+    "unfiledHeading": "New, not filed yet"
+  }
+}

@@ -1,0 +1,6 @@
+- [User identity](user_identity.md) — user is the workspace owner
+- [No auto push](feedback_no_auto_push.md) — every push or merge needs approval
+- [Shared checkout](feedback_shared_checkout.md) — ask before switching branches
+- [Alpha design](project_alpha.md) — alpha service design notes
+- [Beta tooling](project_beta.md) — beta tooling for harness checks
+- [Gamma dashboard](reference_gamma.md) — gamma dashboard link
