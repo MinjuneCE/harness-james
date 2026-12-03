@@ -152,8 +152,8 @@ function resolveTarget(repo, profile, targetInput) {
     target.branch = pr.headRefName;
     target.sha = pr.headRefOid;
     target.ref = `pr:${n}`;
-    if (!gitTry(repo, ["cat-file", "-e", `${pr.headRefOid}^{commit}`])) gitTry(repo, ["fetch", "--quiet", "origin", `pull/${n}/head`]);
-    if (!gitTry(repo, ["cat-file", "-e", `${pr.headRefOid}^{commit}`])) fail(`PR head 커밋을 가져오지 못함: ${pr.headRefOid}`);
+    if (gitTry(repo, ["cat-file", "-e", `${pr.headRefOid}^{commit}`]) === null) gitTry(repo, ["fetch", "--quiet", "origin", `pull/${n}/head`]);
+    if (gitTry(repo, ["cat-file", "-e", `${pr.headRefOid}^{commit}`]) === null) fail(`PR head 커밋을 가져오지 못함: ${pr.headRefOid}`);
     baseRef = baseRef ?? `origin/${pr.baseRefName}`;
     prBase = pr.baseRefName;
   } else if (targetInput) {
