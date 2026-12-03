@@ -1,0 +1,6 @@
+body { margin: 0; padding: 24px; background: #f1f1f1; font: 14px/20px system-ui, sans-serif; color: #303030; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 1px 0 #1a1a1a12, 0 0 0 1px #00000014; padding: 16px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.box { border: 1px solid #c9c9c9; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 12px; }

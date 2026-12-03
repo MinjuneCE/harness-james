@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<div class="grid" style="align-items:start">
+  <section class="card" id="short"><h3>왼쪽</h3><p>짧은 글</p></section>
+  <section class="card" id="tall"><h3>오른쪽</h3><p>긴 글<br>두 줄</p></section>
+</div>
+<section class="card" style="margin-top:14px"><div><table id="narrow" style="width:300px"><tr><th>칸</th><td>값</td></tr></table></div></section>
+<section class="card" style="margin-top:14px"><div id="scroller" style="overflow-x:auto"><div style="width:calc(100% + 6px);height:10px;background:#ddd"></div></div></section>
+<section class="card" style="margin-top:14px;position:relative;height:60px">
+  <strong id="big" style="font-size:28px">12.3%</strong>
+  <svg id="spark" width="120" height="30" style="position:absolute;left:30px;top:20px"><path d="M0 25 L120 5" stroke="#005bd3" fill="none"/></svg>
+</section>
+<section class="card" style="margin-top:14px">
+  <span id="clip" style="display:block;width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">A long label that does not fit in this box</span>
+  <p id="faint" style="color:#b5b5b5">흐린 글자</p>
+</section>
+<div class="row" style="margin-top:14px">
+  <div class="box" style="width:200px;justify-content:center;height:90px"><button>조회</button></div>
+  <div class="box" style="width:200px"><button>비교</button><span>안내 줄</span><span>둘째 안내</span></div>
+</div>
+<div style="margin-top:14px"><div style="overflow-x:auto"><table style="width:1400px"><tr><td style="width:1300px">값</td><th><button>열<span class="visually-hidden">순서 바꾸기</span></button></th></tr></table></div></div>
+</body></html>

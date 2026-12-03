@@ -1,0 +1,8 @@
+{
+  "name": "layout-check",
+  "private": true,
+  "type": "module",
+  "description": "화면 레이아웃 기계 검사(여러 폭 캡처 + DOM 잼). 외부 패키지 의존성 없음, 헤드리스 Chrome 필요",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/" }
+}
