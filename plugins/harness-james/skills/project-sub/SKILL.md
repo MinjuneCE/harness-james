@@ -52,7 +52,8 @@ pane-collab의 역할들은 한 번에 한 프로젝트만 해요. 메인은 다
 - 읽기: node <collab 경로> list --open --to <메인의 역할>
 - 쓰기(고친 항목): node <collab 경로> update <번호> --status <상태> --note "<한 줄>" --by <메인의 역할>
 - 쓰기(새 항목): node <collab 경로> add --from <메인의 역할> --to <받는 역할> --kind <종류> --title "<한 문장>"
-- 하지 않는 것: 게시판 전환(collab switch, 도구가 거절해요), SendMessage, 다른 프로젝트 게시판 보기
+- 메인과는 SendMessage로 양쪽 다 주고받아요. 결과를 다 쓰면 메인에게 알려요.
+- 하지 않는 것: 게시판 전환(collab switch, 도구가 거절해요), 다른 프로젝트 게시판 보기, 메인이 아닌 세션에 SendMessage
 - 출력의 project가 <프로젝트>가 아니면 멈추고 결과 파일 "메인에게"에 적어요.
 ```
 
