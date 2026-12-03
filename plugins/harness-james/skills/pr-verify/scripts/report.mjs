@@ -3,7 +3,7 @@
 // 사용: node report.mjs <run_dir>
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { evalDir, findWorkspace, kstStamp, readJson, writeJson } from "./lib.mjs";
+import { evalDir, findWorkspace, kstStamp, readJson, stopKeepAwake, writeJson } from "./lib.mjs";
 
 const ws = findWorkspace();
 const runDir = resolve(ws, process.argv[2] ?? "");
@@ -234,6 +234,7 @@ index.updated_at = new Date().toISOString();
 writeJson(indexPath, index);
 console.log(`REPORT=${summary.report}`);
 console.log(`${ICON[sc.gate]} 종합 ${fmt(sc.overall.score)} · 트리거 ${sc.triggers.length} · 차단 사유 ${sc.block_reasons.length}`);
+if (stopKeepAwake(runDir)) console.log("깨어 있기: caffeinate 끔");
 
 // 산식 문서 링크: 원래 위치(source_path)가 워크스페이스 안이면 리포트 기준 상대 링크, 플러그인 기본값이면 해시만 적는다(경로는 버전마다 바뀜)
 function frameworkRef() {

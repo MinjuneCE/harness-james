@@ -80,7 +80,7 @@ export const gitIn = (repo, ...args) =>
   execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", env: cleanEnv() }).trim();
 
 export function cleanEnv(extra = {}) {
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", VERIFY_NO_KEEP_AWAKE: "1" };
   for (const k of ["VERIFY_EVAL_DIR", "VERIFY_WORKSPACE", "VERIFY_SIGNAL_BIN", "VERIFY_FM_BIN", "VERIFY_REACH_CACHE", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"]) delete env[k];
   return { ...env, ...extra };
 }

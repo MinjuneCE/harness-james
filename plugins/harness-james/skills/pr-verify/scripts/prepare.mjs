@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   AGENTS_DIR, DIMENSION_ORDER, SEVERITIES, CONFIDENCES, atLeast, compileRegex, evalDir, evalFile, extractTree, fileSha256, findWorkspace, firstGlobValue,
   git, gitTry, isNonBehavioral, kstStamp, loadConfig, loadProfiles, matchPaths, matchesAny, parseArgv, parseRubric, parseUnifiedDiff,
-  readStdinText, resolveCommit, sevRank, sha256, shownPath, tokenizeArgs, writeJson,
+  keepAwakeLine, readStdinText, resolveCommit, sevRank, sha256, shownPath, startKeepAwake, tokenizeArgs, writeJson,
 } from "./lib.mjs";
 import { forkPoint, runOutsideSignals } from "./signals.mjs";
 
@@ -576,8 +576,10 @@ if (resumed) {
   // 오래된 실행 정리로 트리가 지워졌으면 다시 푼다
   if (!existsSync(join(resumed.dir, "head"))) extractTree(repo, c.target.sha, join(resumed.dir, "head"));
   if (!existsSync(join(resumed.dir, "base"))) extractTree(repo, c.base.merge_base, join(resumed.dir, "base"));
+  const awake = keepAwakeLine(startKeepAwake(resumed.dir));
   console.log(`RUN_DIR=${c.run_dir}`);
   console.log(`재개: ${c.run_id} (${c.mode ?? "incremental"} 모드) 레포 ${profile.repo.name} 대상 ${c.target.branch ?? c.target.ref} @ ${c.target.sha.slice(0, 7)} base merge-base ${c.base.merge_base.slice(0, 7)}`);
+  if (awake) console.log(awake);
   console.log("끝난 단계 (끝난 것은 건너뛴다):");
   for (const l of resumeStatus(resumed.dir, c)) console.log(l);
   process.exit(0);
@@ -684,6 +686,7 @@ const ctx = {
   warnings,
 };
 writeJson(join(runDir, "context.json"), ctx);
+const awake = files.length ? keepAwakeLine(startKeepAwake(runDir)) : null;
 
 // ---------- 요약 출력 ----------
 const touched = structures.filter((s) => s.touched);
@@ -702,6 +705,7 @@ if (args.json) {
   console.log(`모드: ${mode === "full" ? "전체" : "증분"}  갈림점: ${fork.sha.slice(0, 7)} (${fork.ref})`);
   console.log(`diff 밖 신호(갈림점 기준, ${(outside.elapsed_ms / 1000).toFixed(1)}초): ${outside.tools.map((t) => `${t.tool}:${t.status}${t.status === "ok" ? ` ${t.items}건` : ""}`).join(", ")} → ${outside.summary}${outside.replica_files ? ` / 복제본 ${outside.replica_files}개` : ""}`);
   console.log(`시즌 모드: ${season.active ? `ON (${season.label})` : "off"}`);
+  if (awake) console.log(awake);
   for (const w of warnings) console.log(`⚠ ${w}`);
 }
 if (!files.length) process.exit(3); // 변경 없음

@@ -1,7 +1,7 @@
 // /pr-verify 공통 유틸: 경로·glob·git·diff 파싱·rubric 파싱·해시
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,6 +49,49 @@ export function findWorkspace(start = process.cwd()) {
   }
   throw new Error(`workspace를 찾지 못함 (${marker}): 레포 프로파일을 둔 프로젝트 루트에서 실행하세요`);
 }
+
+// 실행 동안 Mac이 잠들지 않게 한다(-s 전원 연결 때 시스템 잠자기, -i 유휴 잠자기). report가 끄고, 중간에 멈춘 실행은 상한이 지나면 스스로 꺼진다
+export const KEEP_AWAKE_SECONDS = 4 * 3600;
+const KEEP_AWAKE_PID = "caffeinate.pid";
+
+export function startKeepAwake(runDir) {
+  if (process.env.VERIFY_NO_KEEP_AWAKE === "1") return { status: "off" };
+  if (process.platform !== "darwin") return { status: "unsupported" };
+  stopKeepAwake(runDir);
+  let child;
+  try {
+    child = spawn("caffeinate", ["-s", "-i", "-t", String(KEEP_AWAKE_SECONDS)], { detached: true, stdio: "ignore" });
+  } catch {
+    return { status: "failed" };
+  }
+  child.on("error", () => {});
+  if (!child.pid) return { status: "failed" };
+  child.unref();
+  writeFileSync(join(runDir, KEEP_AWAKE_PID), `${child.pid}\n`);
+  return { status: "on", pid: child.pid, seconds: KEEP_AWAKE_SECONDS };
+}
+
+// pid가 다른 프로세스에 다시 쓰였으면 건드리지 않는다
+export function stopKeepAwake(runDir) {
+  const file = join(runDir, KEEP_AWAKE_PID);
+  if (!existsSync(file)) return false;
+  const pid = Number(readFileSync(file, "utf8").trim());
+  rmSync(file, { force: true });
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  const command = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }).stdout ?? "";
+  if (!command.includes("caffeinate")) return false;
+  try {
+    process.kill(pid);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const keepAwakeLine = (k) => ({
+  on: `깨어 있기: caffeinate -s -i (pid ${k.pid}, 최대 ${k.seconds / 3600}시간, report가 끔)`,
+  failed: "⚠ 깨어 있기: caffeinate를 띄우지 못함 — 실행 중 Mac이 잠들면 판정이 멈췄다 이어지며 비용이 커짐",
+}[k.status] ?? null);
 
 export const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 export function writeJson(p, data) {
