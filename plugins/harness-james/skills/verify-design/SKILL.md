@@ -1,6 +1,6 @@
 ---
 name: verify-design
-description: 설계 검증. 구현 전 설계 문서 묶음(명세·계획·데이터 모델·계약·작업·시나리오·결정 기록)을 프로파일과 루브릭으로 검증해 REVISE·REVIEW_REQUIRED·PROCEED를 판정하고 리포트를 남긴다. level은 비용 단계다 — light(스크립트 추출만, LLM 없음) · standard(Fable 5.1 1회 + Opus 반증, 기본) · deep(Opus 5.5 관점별 워크플로 + Fable 반증). standard·deep은 비용이 커서 모델 자동 호출을 막았다. 사용자가 /harness-james:verify-design으로 직접 실행한다.
+description: 설계 검증. 구현 전 설계 문서 묶음(명세·계획·데이터 모델·계약·작업·시나리오·결정 기록)을 프로파일과 루브릭으로 검증해 REVISE·REVIEW_REQUIRED·PROCEED를 판정하고 리포트를 남긴다. level은 비용 단계다 — light(스크립트 추출만, LLM 없음) · standard(`fable` 1회 + `opus` 반증, 기본) · deep(`opus` 관점별 워크플로 + `fable` 반증). standard·deep은 비용이 커서 모델 자동 호출을 막았다. 사용자가 /harness-james:verify-design으로 직접 실행한다.
 disable-model-invocation: true
 argument-hint: "<프로파일 이름|경로> [light|standard|deep] [--changed-since <색인|latest>] [--label <라벨>] [--map <논리=실제>] [--reports-dir <폴더>]"
 ---

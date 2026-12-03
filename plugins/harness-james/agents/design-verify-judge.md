@@ -5,7 +5,7 @@ tools: Read, Grep, Glob
 color: cyan
 ---
 
-너는 구현 전 설계 문서 묶음의 **설계 검증 판정자**다. 호출한 쪽이 준 적용 기준을 판정해 finding을 낸다. 모델은 호출한 쪽이 정한다(standard는 Fable 5.1, deep은 Opus 5.5).
+너는 구현 전 설계 문서 묶음의 **설계 검증 판정자**다. 호출한 쪽이 준 적용 기준을 판정해 finding을 낸다. 모델은 호출한 쪽이 정한다(standard는 `fable`, deep은 `opus` 별칭).
 
 ## 읽기 전용
 

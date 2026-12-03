@@ -5,7 +5,7 @@
 2. refs 후보 60개 → 53개 유지·합침 + 6개 신설(EVD-01 출처 위계, EVD-05 수치 근거, EVD-06, CON-07, BEH-08, THR-04). TRC-03 필요성(제거 시험)이 refs TRC-03(고아)을 흡수했다. 변경표는 3장.
 3. S를 쓰는 22개 기준에 `스크립트 추출 대상`을 적었다. 기준마다 `범위`(절 14 · 문서 20 · 묶음 25)를 두어 바뀐 곳만 다시 검증한다.
 4. 판정은 REVISE / REVIEW_REQUIRED / PROCEED, **기준 위험도만** 쓴다(차원 점수 없음). 반증은 **critical·high 전부, 최대 8**(`limits.refute`), 순서는 심각도 → 확신 낮은 것(possible → likely → confirmed) → R(c). 상한 밖은 `uncertain` → REVIEW_REQUIRED.
-5. **level = 사용 시점**: light = 문서를 고칠 때마다(S만, 판정 없음) · standard = 설계 중간 확인(기본, Fable 5.1 1회) · deep = 구현 시작 직전·설계 확정 때(Opus 5.5 관점별). traits에 irreversible-effects·data-migration이 있으면 리포트에 "deep 권장" 한 줄(자동 전환 없음). "분량 문턱 미정" 문구는 없앴다.
+5. **level = 사용 시점**: light = 문서를 고칠 때마다(S만, 판정 없음) · standard = 설계 중간 확인(기본, `fable` 1회) · deep = 구현 시작 직전·설계 확정 때(`opus` 관점별). traits에 irreversible-effects·data-migration이 있으면 리포트에 "deep 권장" 한 줄(자동 전환 없음). "분량 문턱 미정" 문구는 없앴다.
 6. 보정 근거(보정 1회 기록, 플러그인에는 넣지 않음): deep이 standard보다 더 잡은 결함은 대부분 운영자·공격자 관점이었다.
 7. **출력 요건(신설)**: 판정 출력은 light 구체 후보마다 채택(finding ID) 또는 기각(이유)을 적는다. 빠지면 평가 불완전 **경고**(판정은 그대로). 집계는 반대 방향 권고 짝을 드러낸다(`conflicts_with`, 권고 충돌 표). 둘 다 작업 순서 지시가 아니다.
 8. **의도적 제외**(`exclude`·`readable:false`)는 미평가가 아니다("제외 문서"). 미독은 어느 관점도 읽지 않은 문서만 센다. 미독이 원자료(`source-material`·`review-input`)뿐이면 REVIEW_REQUIRED + "원자료 미독", 정본 문서 미독이면 REVISE(재실행).
@@ -67,7 +67,7 @@
 - 반증: critical·high 전부, 최대 8건(`limits.refute`), 순서는 심각도 → 확신 낮은 것 → R(c). 상한 밖은 `uncertain`으로 REVIEW_REQUIRED. REVISE(평가 불완전)는 기준 미평가·에이전트 실패 같은 실제 누락에만. 의도적 제외는 미평가가 아니다(framework 8.1·8.3).
 - 출력 요건: 구체 후보 처리표(빠지면 평가 불완전 경고), 권고 충돌 표(framework 7.4·7.5).
 - 읽기 전용: 판정·반증 에이전트는 읽기 도구만, 결과는 반환값으로. 보고서·findings 파일은 호출한 쪽이 쓴다(framework 7.3).
-- level: `light`(문서를 고칠 때마다, S만, 판정 없음) · `standard`(설계 중간 확인, 기본, Fable 5.1 1회) · `deep`(구현 시작 직전·설계 확정 때, Opus 5.5 관점별). irreversible-effects·data-migration이면 리포트에 'deep 권장'. framework 8.2.
+- level: `light`(문서를 고칠 때마다, S만, 판정 없음) · `standard`(설계 중간 확인, 기본, `fable` 1회) · `deep`(구현 시작 직전·설계 확정 때, `opus` 관점별). irreversible-effects·data-migration이면 리포트에 'deep 권장'. framework 8.2.
 - 변경 상태 `scope_state`: changed / carried / resolved. 증분 검증에서는 carried를 참고로만 보인다.
 
 ---

@@ -105,7 +105,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/score.mjs" <RUN_DIR>
 
 ```markdown
 ### 구조 요약
-이 구조가 하는 일, 이 PR이 바꾼 것 (3–5줄)
+이 구조가 하는 일, 이 PR이 바꾼 것 (짧게)
 
 ### 왜 트리거됐나
 점수 구성: 어떤 finding이 몇 점, 또는 중요도 × 변경 규모
@@ -119,7 +119,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/score.mjs" <RUN_DIR>
 (mermaid sequenceDiagram 또는 flowchart. 바뀐 흐름만)
 
 ### 확인 질문
-- 사람이 판단해야 할 질문 3–5개 (업무 정책, 트래픽 가정, 운영값 등)
+- 사람이 판단해야 할 질문 (업무 정책, 트래픽 가정, 운영값 등)
 
 ### 승인하면 남는 위험
 - 이대로 머지할 때 감수하는 것
@@ -135,7 +135,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/report.mjs" <RUN_DIR>
 
 ## 8. 최종 응답
 
-메인 대화로 돌아가는 응답이다. 한국어, 30줄 이내로 쓴다.
+메인 대화로 돌아가는 응답이다. 한국어로 아래 형식대로 쓰고, 자세한 근거는 리포트에 있으니 되풀이하지 않는다.
 
 ```
 <⛔ BLOCK | ⚠️ REVIEW_REQUIRED | ✅ PASS> <레포> <브랜치>@<sha7> → <base>   종합 <점수> (차단선 <n>)

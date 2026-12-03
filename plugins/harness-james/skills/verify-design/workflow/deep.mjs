@@ -1,11 +1,11 @@
 export const meta = {
   name: 'verify-design-deep',
-  description: '설계 문서 묶음을 관점별(Opus 5.5)로 검증하고 집계한 뒤 high 이상을 Fable 5.1이 반증한다(읽기 전용)',
+  description: '설계 문서 묶음을 관점별(opus)로 검증하고 집계한 뒤 high 이상을 fable이 반증한다(읽기 전용)',
   whenToUse: '/verify-design deep — 사용자가 deep을 명시적으로 요청했을 때만',
   phases: [
-    { title: 'Review', detail: '관점별 검토(구현자·운영자·공격자·검증자·결정 검토자), Opus 5.5', model: 'opus' },
-    { title: 'Aggregate', detail: '중복 제거·같은 원인 합치기, Opus 5.5', model: 'opus' },
-    { title: 'Refute', detail: 'critical·high 전부(최대 8건), 찾은 모델과 다른 Fable 5.1', model: 'fable' },
+    { title: 'Review', detail: '관점별 검토(구현자·운영자·공격자·검증자·결정 검토자), opus', model: 'opus' },
+    { title: 'Aggregate', detail: '중복 제거·같은 원인 합치기, opus', model: 'opus' },
+    { title: 'Refute', detail: 'critical·high 전부(최대 8건), 찾은 모델과 다른 fable', model: 'fable' },
   ],
 }
 
