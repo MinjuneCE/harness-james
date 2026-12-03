@@ -1,0 +1,43 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "backoff-story",
+  "title": "지수 백오프와 지터",
+  "format": "story",
+  "reason": "한 상황을 장면마다 이어 가는 개념이라 스크롤 이야기형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "서버가 3초 멈췄어요"
+    },
+    {
+      "id": "scene-2",
+      "title": "1초마다 바로 다시 보내면",
+      "covers": [
+        1
+      ]
+    },
+    {
+      "id": "scene-3",
+      "title": "점점 길게 기다리면",
+      "covers": [
+        2
+      ]
+    },
+    {
+      "id": "scene-4",
+      "title": "기다림을 흩뜨리면",
+      "covers": [
+        3
+      ]
+    },
+    {
+      "id": "scene-5",
+      "title": "공식과 주의점",
+      "covers": [
+        3
+      ]
+    }
+  ]
+}

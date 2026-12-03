@@ -1,0 +1,9 @@
+{
+  "name": "learn-viz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "개념 하나를 인터랙티브 HTML 페이지로 만드는 Claude Code 스킬의 도구",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/" }
+}

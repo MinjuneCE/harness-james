@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--@@TITLE@@--></title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@COMMON_CSS@@*/
+/* ⑤ compare: settings → verdict → two lanes on one clock (strip + per-second chart) → replay bar + scenes → metric bars */
+.race { display: grid; gap: 14px; }
+.setup { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px; }
+.toggle .knob { width: 30px; height: 18px; border-radius: 999px; background: var(--border); position: relative; transition: background-color .25s var(--ease); flex: none; }
+.toggle .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); transition: transform .25s var(--ease); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.toggle[aria-pressed="true"] .knob { background: var(--accent); }
+.toggle[aria-pressed="true"] .knob::after { transform: translateX(12px); }
+
+.verdict { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); }
+.verdict .k { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.verdict .line { font-size: 17px; font-weight: 600; }
+.verdict ul { margin: 0; padding-left: 1.2em; font-size: 14px; color: var(--muted); display: grid; gap: 2px; }
+.verdict ul:empty { display: none; }
+
+.lanes { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .lanes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lane { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.lane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.lane-head .side-lbl { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.lane-head .sw { width: 14px; height: 14px; }
+.lane-head select { min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; max-width: 100%; }
+.count { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); min-height: 1.6em; }
+.count span { display: inline-flex; align-items: center; gap: 4px; }
+.count b { color: var(--text); font-weight: 700; }
+.chart-cap { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; overflow: hidden; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart .t-strong { fill: var(--text); }
+.beyond { font-size: 12px; color: var(--muted); }
+.beyond:empty { display: none; }
+.diff-panel { display: grid; gap: 8px; }
+.legend .k-line { display: inline-block; width: 22px; height: 0; border-top: 1.5px dashed var(--muted); }
+.legend .k-band { background: var(--band-alert); border: 1px solid var(--border); }
+
+.race-foot { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .race-foot { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+.race-foot .rp-list li:not(.is-current) p { display: none; }
+
+.metrics { display: grid; gap: 14px; }
+.metric { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .metric { grid-template-columns: 190px minmax(0, 1fr); align-items: center; } }
+.metric-name { font-weight: 600; font-size: 14px; }
+.metric-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.bars { display: grid; gap: 4px; }
+.bar-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.bar-row .who { color: var(--muted); font-size: 12px; }
+.bar-track { height: 12px; position: relative; }
+.bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .45s var(--ease); }
+.bar-val { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 9ch; text-align: right; }
+.better { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--ok); color: var(--text); }
+.same { color: var(--muted); font-size: 11px; margin-left: 6px; }
+details.data summary { cursor: pointer; color: var(--accent); font-size: 14px; margin-top: 4px; }
+details.data .tablewrap { overflow-x: auto; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+details.data table { border-collapse: collapse; font-size: 13px; width: 100%; }
+details.data th, details.data td { padding: 3px 8px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+details.data th:first-child, details.data td:first-child { text-align: left; }
+details.data th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<!--@@FRAME_TOP@@-->
+<main id="viz-stage" class="stage">
+<!--@@STAGE@@-->
+</main>
+<!--@@FRAME_BOTTOM@@-->
+</div>
+<script type="application/json" id="viz-data">/*@@DATA@@*/</script>
+<script type="application/json" id="viz-scenes">/*@@SCENES@@*/</script>
+<script>
+/*@@MODEL@@*/
+</script>
+<script>
+/*@@COMMON_JS@@*/
+/*@@ENGINE@@*/
+// ⑤ compare template: two lanes from MODEL.run(option, situation) on one ReplayEngine clock. Field reference: guide/compare.md.
+(() => {
+  const ST = DATA.stage;
+  const md = (t) => Viz.md(t);
+  const esc = Viz.esc;
+  const $ = (id) => document.getElementById(id);
+  const SIDES = ['L', 'R'];
+  const NAMES = ST.laneNames || ['왼쪽', '오른쪽'];
+  const UNIT = ST.unit || '초';
+  const SERIES = ST.series;
+  const OPTS = Object.fromEntries(ST.options.map((o, i) => [o.key, { ...o, color: `var(--s${(i % 6) + 1})` }]));
+  const SITS = (() => { const l = ST.situations; const f = l.find((s) => s.key === ST.situation) || l[0]; return [f, ...l.filter((s) => s !== f)]; })();
+  const SIT = Object.fromEntries(SITS.map((s) => [s.key, s]));
+  const plain = (t) => { const d = document.createElement('div'); d.innerHTML = md(t); return d.textContent.trim(); };
+  const MARK_LABEL = { ok: '성공', fail: '실패', giveup: '포기' };
+  const mk = (tone) => `<i class="mk mk-${tone}" role="img" aria-label="${MARK_LABEL[tone]}"></i>`;
+  const fill = (tpl, vars) => String(tpl ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  const state = { sit: SITS[0].key, L: ST.lanes[0], R: ST.lanes[1], range: ST.ranges[0].value, diff: false };
+
+  if (!MODEL || typeof MODEL.run !== 'function') throw new Error('compare: model.js에 MODEL.run(option, situation)이 있어야 해요');
+  const cache = new Map();
+  function runOf(sit, opt) {
+    const key = `${sit}:${opt}`;
+    if (!cache.has(key)) {
+      const r = MODEL.run(opt, sit);
+      const perSec = r.perSec || [];
+      cache.set(key, { ...r, perSec, horizon: r.horizon || perSec.length, marks: r.marks || [], metrics: r.metrics || {} });
+    }
+    return cache.get(key);
+  }
+
+  // ---- metrics and verdict text ----
+  const METRICS = ST.metrics;
+  const MDEF = Object.fromEntries(METRICS.map((m) => [m.key, m]));
+  const digitsOf = (v, def) => (def && def.digits != null ? def.digits : Number.isInteger(v) ? 0 : 1);
+  const fmtNum = (v, def) => (v == null || Number.isNaN(v) ? '—' : Number(v).toLocaleString('ko-KR', { minimumFractionDigits: digitsOf(v, def), maximumFractionDigits: digitsOf(v, def) }));
+  const fmtVal = (v, def) => (v == null ? '—' : `${fmtNum(v, def)}${def.unit || ''}`);
+  const nameOf = (def) => (def.names && def.names[state.sit]) || def.name;
+  const val = (side, k) => runOf(state.sit, state[side]).metrics[k];
+  function betterSide(k) {
+    const a = val('L', k), b = val('R', k), def = MDEF[k];
+    if (a == null || b == null || a === b) return null;
+    return (def && def.better === 'low') === (a < b) ? 'L' : 'R';
+  }
+  function josa(word, pair) {
+    const [a, b] = pair.split('/');
+    const c = String(word).trim().charCodeAt(String(word).trim().length - 1);
+    if (!(c >= 0xac00 && c <= 0xd7a3)) return b;
+    return (c - 0xac00) % 28 ? a : b;
+  }
+  function tagSides(tag) {
+    const has = SIDES.filter((s) => (OPTS[state[s]].tags || []).includes(tag));
+    return has.length === 1 ? { tag: has[0], untag: has[0] === 'L' ? 'R' : 'L' } : null;
+  }
+  function test(cond, ctx) {
+    const neg = cond.startsWith('!');
+    const c = neg ? cond.slice(1) : cond;
+    let r = false;
+    const [kind, arg, arg2] = c.split(':');
+    if (kind === 'same') r = state.L === state.R;
+    else if (kind === 'equal') r = arg.split(',').every((k) => val('L', k) === val('R', k));
+    else if (kind === 'differ') r = arg.split(',').some((k) => val('L', k) !== val('R', k));
+    else if (kind === 'situation') r = arg.split(',').includes(state.sit);
+    else if (kind === 'gap') { const [k, n] = arg.split('>'); const a = val('L', k), b = val('R', k); r = a != null && b != null && Math.abs(a - b) > Number(n); }
+    else if (kind === 'tag') { const t = tagSides(arg); r = !!t; if (t) ctx.tag = t; }
+    else if (kind === 'tagmore') { const t = tagSides(arg); r = !!t && val(t.tag, arg2) > val(t.untag, arg2); if (t) ctx.tag = t; }
+    return neg ? !r : r;
+  }
+  function say(tpl, ctx) {
+    return String(tpl).replace(/\{([\w.]+)(?:\|([^}]+))?\}/g, (m, expr, pair) => {
+      const p = expr.split('.');
+      let out = null;
+      const label = (side) => plain(OPTS[state[side]].label);
+      const sideOf = (who) => (who === 'L' || who === 'R' ? who : who === 'best' ? betterSide(p[1]) || 'L' : who === 'worse' ? ((betterSide(p[1]) || 'L') === 'L' ? 'R' : 'L') : who === 'tag' ? ctx.tag && ctx.tag.tag : who === 'untag' ? ctx.tag && ctx.tag.untag : null);
+      if (p[0] === 'sit') out = plain(SIT[state.sit].label);
+      else if (p[0] === 'name' && MDEF[p[1]]) out = plain(nameOf(MDEF[p[1]]));
+      else if (p[0] === 'gap' && MDEF[p[1]]) { const a = val('L', p[1]), b = val('R', p[1]); out = a == null || b == null ? '—' : fmtNum(Math.abs(a - b), MDEF[p[1]]); }
+      else {
+        const side = sideOf(p[0]);
+        if (!side) return m;
+        if (p.length === 1 || ((p[0] === 'best' || p[0] === 'worse') && p.length === 2)) out = label(side);
+        else { const k = p[1]; out = fmtNum(val(side, k), MDEF[k]); }
+      }
+      return pair ? `${out}${josa(out, pair)}` : out;
+    });
+  }
+  function rulesOut(rules, firstOnly) {
+    const out = [];
+    for (const r of rules || []) {
+      const ctx = {};
+      if ([].concat(r.if || []).every((c) => test(c, ctx))) { out.push(say(r.text, ctx)); if (firstOnly) break; }
+    }
+    return out;
+  }
+  function buildVerdict() {
+    $('cp-verdict').innerHTML = md(rulesOut(ST.verdict.line, true)[0] || '');
+    $('cp-notes').innerHTML = rulesOut(ST.verdict.notes).map((t) => `<li>${md(t)}</li>`).join('');
+  }
+  function buildMetrics() {
+    $('cp-metrics').innerHTML = METRICS.map((def) => {
+      const va = val('L', def.key), vb = val('R', def.key);
+      const mx = Math.max(Math.abs(va || 0), Math.abs(vb || 0)) || 1;
+      const win = betterSide(def.key);
+      const row = (side, v) => `<div class="bar-row"><span class="who">${md(NAMES[side === 'L' ? 0 : 1])}</span>
+<span class="bar-track"><span class="bar-fill" style="width:${(Math.abs(v || 0) / mx) * 100}%;background:${OPTS[state[side]].color}"></span></span>
+<span class="bar-val" data-metric="${esc(def.key)}" data-side="${side}" data-v="${v == null ? '' : v}">${fmtVal(v, def)}${win === side ? '<span class="better">✓ 더 나음</span>' : ''}${win == null ? '<span class="same">같음</span>' : ''}</span></div>`;
+      return `<div class="metric"><div class="metric-name">${md(nameOf(def))}<small>${md(def.note || (def.better === 'high' ? '많을수록 좋아요' : '적을수록 좋아요'))}</small></div><div class="bars">${row('L', va)}${row('R', vb)}</div></div>`;
+    }).join('');
+  }
+  function buildTable() {
+    const a = runOf(state.sit, state.L), b = runOf(state.sit, state.R);
+    let h = `<caption class="sr-only">${md(SERIES.title)}</caption><thead><tr><th scope="col">${esc(UNIT)}</th><th scope="col">${md(NAMES[0])} · ${md(OPTS[state.L].label)}</th><th scope="col">${md(NAMES[1])} · ${md(OPTS[state.R].label)}</th></tr></thead><tbody>`;
+    for (let s = 0; s < state.range; s++) h += `<tr><td>${s}–${s + 1}${esc(UNIT)}</td><td>${a.perSec[s] ?? 0}</td><td>${b.perSec[s] ?? 0}</td></tr>`;
+    $('cp-table').innerHTML = `${h}</tbody>`;
+  }
+
+  // ---- charts: static layers per (situation, options, range, width); the clock moves clip rects and the now-line ----
+  const widths = {};
+  const widthOf = (id) => Math.max(200, widths[id] || $(id).clientWidth || 480);
+  const PAD = { L: 36, R: 10 };
+  const X = (t, W) => PAD.L + (Math.min(t, state.range) / state.range) * (W - PAD.L - PAD.R);
+  const ROW_H = 5;
+  const tickStep = () => (state.range <= 20 ? 5 : state.range <= 60 ? 10 : 20);
+  function bandRect(d, W, top, bot) {
+    if (!d.band) return { g: '', w: 0, x0: 0 };
+    const x0 = X(d.band[0], W), x1 = X(d.band[1], W);
+    return { g: `<rect x="${x0}" y="${top}" width="${Math.max(0, x1 - x0)}" height="${bot - top}" fill="var(--band-alert)"/>`, w: x1 - x0, x0 };
+  }
+  function buildStrip(side) {
+    if (!ST.strip) return;
+    const id = `cp-strip-${side}`, W = widthOf(id), d = runOf(state.sit, state[side]);
+    const rows = d.rows || 0;
+    const H = rows * ROW_H + 22, top = 4, bot = top + rows * ROW_H;
+    let g = bandRect(d, W, top, bot).g;
+    for (let r = 0; r <= rows; r += 10) g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${top + r * ROW_H}" y2="${top + r * ROW_H}" stroke="var(--grid)" stroke-width="1"/>`;
+    const vars = { total: d.total ?? rows, rows, n: 1 };
+    g += `<text x="${PAD.L - 6}" y="${top + 8}" text-anchor="end">${esc(plain(fill(ST.strip.first || '1', vars)))}</text><text x="${PAD.L - 6}" y="${bot}" text-anchor="end">${esc(plain(fill(ST.strip.last || '{total}', vars)))}</text>`;
+    let marks = '';
+    for (const e of d.marks) {
+      if (e.t > state.range) continue;
+      const x = X(e.t, W), y = top + e.row * ROW_H + ROW_H / 2;
+      if (e.result === 'ok') marks += `<circle cx="${x.toFixed(1)}" cy="${y}" r="2.3" fill="var(--ok)"/>`;
+      else if (e.result === 'giveup') marks += `<rect x="${(x - 2.3).toFixed(1)}" y="${y - 2.3}" width="4.6" height="4.6" fill="var(--giveup)"/>`;
+      else marks += `<path d="M${(x - 2).toFixed(1)} ${y - 2}l4 4M${(x + 2).toFixed(1)} ${y - 2}l-4 4" stroke="var(--fail)" stroke-width="1.2"/>`;
+    }
+    let ax = '';
+    for (let t = 0; t <= state.range; t += tickStep()) ax += `<text x="${X(t, W)}" y="${H - 4}" text-anchor="middle">${t}${esc(UNIT)}</text>`;
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(plain(OPTS[state[side]].label))}: ${esc(plain(fill(ST.strip.caption || '', vars)))}">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${marks}</g>${ax}
+<line class="now" x1="0" x2="0" y1="${top - 2}" y2="${bot + 2}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+    $(`cp-strip-cap-${side}`).innerHTML = md(fill(ST.strip.caption || '', vars));
+  }
+  function niceMax(v) {
+    for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000]) if (v / s <= 4) return { max: Math.max(s, Math.ceil(v / s) * s), step: s };
+    const s = Math.pow(10, Math.ceil(Math.log10(v / 4)));
+    return { max: Math.ceil(v / s) * s, step: s };
+  }
+  function scaleY() {
+    const a = runOf(state.sit, state.L), b = runOf(state.sit, state.R);
+    return niceMax(Math.max(1, ...a.perSec.slice(0, state.range), ...b.perSec.slice(0, state.range), a.capacity || 0, b.capacity || 0));
+  }
+  function axesSvg(W, H, top, bot, ys, d) {
+    let g = '', over = '';
+    const band = bandRect(d, W, top, bot);
+    g += band.g;
+    if (band.g && SERIES.bandLabel && band.w > 54) over += `<text x="${band.x0 + 4}" y="${top + 12}" class="t-strong" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(plain(SERIES.bandLabel))}</text>`;
+    const Y = (v) => bot - (v / ys.max) * (bot - top);
+    for (let v = 0; v <= ys.max; v += ys.step) g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${PAD.L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    if (d.capacity != null) {
+      const cy = Y(d.capacity);
+      g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${cy}" y2="${cy}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      if (SERIES.capLabel) g += `<text x="${W - PAD.R}" y="${cy - 4}" text-anchor="end" class="t-strong" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${esc(plain(fill(SERIES.capLabel, { cap: d.capacity })))}</text>`;
+    }
+    for (let t = 0; t <= state.range; t += tickStep()) g += `<text x="${X(t, W)}" y="${H - 4}" text-anchor="middle">${t}${esc(UNIT)}</text>`;
+    return { g, Y, over };
+  }
+  function buildLoad(side) {
+    const id = `cp-load-${side}`, W = widthOf(id), d = runOf(state.sit, state[side]), ys = scaleY();
+    const H = 168, top = 8, bot = 146;
+    const { g, Y, over } = axesSvg(W, H, top, bot, ys, d);
+    const slot = (W - PAD.L - PAD.R) / state.range, bw = Math.max(1, Math.min(24, slot - 2));
+    let bars = '';
+    for (let s = 0; s < state.range; s++) {
+      const v = d.perSec[s];
+      if (!v) continue;
+      const x = PAD.L + s * slot + (slot - bw) / 2, y = Y(v), h = bot - y, r = Math.min(4, bw / 2, h);
+      bars += `<path d="M${x} ${bot}V${y + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${bot}z" fill="${OPTS[state[side]].color}"/>`;
+    }
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(plain(OPTS[state[side]].label))}: ${esc(plain(SERIES.title))}, 가장 큰 값 ${Math.max(0, ...d.perSec.slice(0, state.range))}">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${bars}</g>${over}
+<line class="now" x1="0" x2="0" y1="${top}" y2="${bot}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+  }
+  function stepPath(vals, W, Y) {
+    let p = `M${X(0, W)} ${Y(vals[0] || 0)}`;
+    for (let s = 0; s < state.range; s++) { p += `H${X(s + 1, W)}`; if (s + 1 < state.range) p += `V${Y(vals[s + 1] || 0)}`; }
+    return p;
+  }
+  function buildDiff() {
+    const id = 'cp-diff-chart', W = widthOf(id), a = runOf(state.sit, state.L), b = runOf(state.sit, state.R), ys = scaleY();
+    const H = 200, top = 8, bot = 178;
+    const { g, Y, over } = axesSvg(W, H, top, bot, ys, a);
+    let shade = '';
+    for (let s = 0; s < state.range; s++) {
+      const lo = Math.min(a.perSec[s] || 0, b.perSec[s] || 0), hi = Math.max(a.perSec[s] || 0, b.perSec[s] || 0);
+      if (hi > lo) shade += `<rect x="${X(s, W)}" y="${Y(hi)}" width="${X(s + 1, W) - X(s, W)}" height="${Y(lo) - Y(hi)}" fill="var(--muted)" opacity=".2"/>`;
+    }
+    const la = `<path d="${stepPath(a.perSec, W, Y)}" fill="none" stroke="${OPTS[state.L].color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const lb = `<path d="${stepPath(b.perSec, W, Y)}" fill="none" stroke="${OPTS[state.R].color}" stroke-width="2" stroke-dasharray="6 3" stroke-linejoin="round"/>`;
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="두 줄의 ${esc(plain(SERIES.title))}를 겹친 그래프">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${shade}${la}${lb}</g>${over}
+<line class="now" x1="0" x2="0" y1="${top}" y2="${bot}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+    $('cp-diff-legend').innerHTML = `<span><svg width="24" height="8" aria-hidden="true"><line x1="0" x2="24" y1="4" y2="4" stroke="${OPTS[state.L].color}" stroke-width="2"/></svg> ${md(NAMES[0])} · ${md(OPTS[state.L].label)}</span>
+<span><svg width="24" height="8" aria-hidden="true"><line x1="0" x2="24" y1="4" y2="4" stroke="${OPTS[state.R].color}" stroke-width="2" stroke-dasharray="6 3"/></svg> ${md(NAMES[1])} · ${md(OPTS[state.R].label)}</span>
+<span><span class="sw" style="background:var(--muted);opacity:.35"></span> 차이</span>`;
+  }
+  function buildLegend() {
+    const d = runOf(state.sit, state.L);
+    const L = ST.legend || {};
+    $('cp-legend-cap').innerHTML = d.capacity != null && SERIES.capLabel ? `<i class="k-line" aria-hidden="true"></i> ${md(fill(SERIES.capLabel, { cap: d.capacity }))}` : '';
+    $('cp-legend-band').innerHTML = d.band ? `<span class="sw k-band"></span> ${md(L.band || SERIES.bandLabel || '')}` : '';
+    $('cp-legend-cap').hidden = !$('cp-legend-cap').innerHTML;
+    $('cp-legend-band').hidden = !$('cp-legend-band').innerHTML;
+  }
+
+  // ---- clock: called by the engine on every frame ----
+  function cumAt(arr, tick, t) { return arr ? arr[Math.max(0, Math.min(arr.length - 1, Math.floor(t / tick + 1e-6)))] : 0; }
+  function moveClock(id, t, extra = 0) {
+    const svg = $(id) && $(id).querySelector('svg');
+    if (!svg) return;
+    const W = widthOf(id), x = X(t, W);
+    svg.querySelector('.clip').setAttribute('width', String(Math.max(0, x + extra)));
+    const now = svg.querySelector('.now');
+    now.setAttribute('x1', x); now.setAttribute('x2', x);
+  }
+  function render(st) {
+    const t = st.pos;
+    for (const side of SIDES) {
+      const d = runOf(state.sit, state[side]);
+      if (ST.strip) moveClock(`cp-strip-${side}`, t, 2.5);
+      moveClock(`cp-load-${side}`, t);
+      if (ST.counters && d.cum) {
+        const h = ST.counters.map((c) => `<span>${c.mark ? mk(c.mark) : ''}<span>${md(fill(c.text, { n: `**${cumAt(d.cum[c.key], d.cum.tick || 1, t).toLocaleString('ko-KR')}**` }))}</span></span>`).join('');
+        if ($(`cp-count-${side}`).innerHTML !== h) $(`cp-count-${side}`).innerHTML = h;
+      }
+    }
+    if (state.diff) moveClock('cp-diff-chart', t);
+  }
+  function scriptFor() {
+    const list = SIT[state.sit].scenes;
+    const base = SITS.slice(0, SITS.indexOf(SIT[state.sit])).reduce((n, s) => n + s.scenes.length, 0);
+    let last = 0;
+    return {
+      rate: state.range / (ST.playSeconds || 10),
+      scenes: list.map((s, i) => {
+        let end = s.end == null ? state.range : Math.min(s.end, state.range);
+        if (end <= last) end = last + 1e-6;
+        last = end;
+        return { id: `scene-${base + i + 1}`, label: plain(s.title), html: md(s.title), detail: s.text ? md(s.text) : '', end };
+      }),
+      readout: (st) => `${st.pos.toFixed(1)}${UNIT} / ${state.range}${UNIT} · 장면 ${st.idx + 1}/${list.length}`,
+    };
+  }
+  function rebuildCharts() {
+    for (const side of SIDES) {
+      buildStrip(side); buildLoad(side);
+      const d = runOf(state.sit, state[side]);
+      const later = d.perSec.slice(state.range).reduce((a, b) => a + b, 0);
+      $(`cp-beyond-${side}`).innerHTML = later && ST.strip && ST.strip.beyond ? md(fill(ST.strip.beyond, { range: state.range, n: later.toLocaleString('ko-KR') })) : '';
+    }
+    if (state.diff) buildDiff();
+  }
+  let engine = null;
+  function rebuild(keep) {
+    for (const side of SIDES) $(`cp-sw-${side}`).style.background = OPTS[state[side]].color;
+    $('cp-desc').innerHTML = SIT[state.sit].desc ? md(SIT[state.sit].desc) : '';
+    buildLegend(); rebuildCharts(); buildMetrics(); buildVerdict(); buildTable();
+    engine.load(scriptFor(), keep);
+  }
+  function setSituation(key, keep = 'end') {
+    state.sit = key;
+    const r = document.querySelector(`input[name="cp-sit"][value="${CSS.escape(key)}"]`);
+    if (r) r.checked = true;
+    rebuild(keep);
+  }
+  function setLane(side, key) { state[side] = key; $(`cp-opt-${side}`).value = key; rebuild('end'); }
+  function setDiff(on) {
+    state.diff = on;
+    $('cp-diff').setAttribute('aria-pressed', String(on));
+    $('cp-diff-panel').hidden = !on;
+    document.querySelectorAll('.chart.load, .load-cap').forEach((n) => { n.hidden = on; });
+    if (on) buildDiff();
+    engine.redraw();
+  }
+
+  // ---- wiring ----
+  engine = ReplayEngine.mount({ controls: $('cp-controls'), list: $('cp-scenes'), render });
+  for (const side of SIDES) $(`cp-opt-${side}`).addEventListener('change', (e) => setLane(side, e.target.value));
+  document.querySelectorAll('input[name="cp-sit"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setSituation(r.value); }));
+  document.querySelectorAll('input[name="cp-range"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { state.range = Number(r.value); rebuild('end'); } }));
+  $('cp-diff').addEventListener('click', () => setDiff(!state.diff));
+  rebuild('end');
+  function openFromHash() {
+    const n = Viz.sceneFromHash();
+    if (!n) return;
+    let k = n;
+    for (const s of SITS) {
+      if (k <= s.scenes.length) { if (s.key !== state.sit) setSituation(s.key, 'start'); engine.fromHash(); return; }
+      k -= s.scenes.length;
+    }
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+
+  // hover: per-second tooltip on bar charts, per-mark tooltip on strips
+  function hoverLoad(side, ev) {
+    const id = `cp-load-${side}`, r = $(id).getBoundingClientRect(), W = widthOf(id);
+    const t = ((ev.clientX - r.left - PAD.L) / (W - PAD.L - PAD.R)) * state.range;
+    if (t < 0 || t >= state.range) return Viz.chartTip.hide();
+    const s = Math.floor(t), d = runOf(state.sit, state[side]);
+    const L = ST.legend || {};
+    const split = d.okSec && d.failSec ? `<br>${mk('ok')} ${esc(plain(L.ok || '성공'))} ${d.okSec[s] ?? 0} · ${mk('fail')} ${esc(plain(L.fail || '실패'))} ${d.failSec[s] ?? 0}` : '';
+    Viz.chartTip.show(`<b>${esc(plain(OPTS[state[side]].label))}</b><br>${s}–${s + 1}${esc(UNIT)}: ${esc(plain(SERIES.name || SERIES.title))} ${d.perSec[s] ?? 0}${split}`, ev.clientX, ev.clientY);
+  }
+  function hoverStrip(side, ev) {
+    const id = `cp-strip-${side}`, r = $(id).getBoundingClientRect(), W = widthOf(id), d = runOf(state.sit, state[side]);
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    let best = null, bd = 64;
+    for (const e of d.marks) {
+      if (e.t > state.range || e.t > engine.state().pos + 1e-6) continue;
+      const dx = X(e.t, W) - mx, dy = 4 + e.row * ROW_H + ROW_H / 2 - my, dd = dx * dx + dy * dy;
+      if (dd < bd) { bd = dd; best = e; }
+    }
+    if (!best) return Viz.chartTip.hide();
+    Viz.chartTip.show(`${mk(best.result === 'ok' ? 'ok' : best.result === 'giveup' ? 'giveup' : 'fail')} ${esc(best.tip || `${best.t.toFixed(2)}${UNIT}`)}`, ev.clientX, ev.clientY);
+  }
+  for (const side of SIDES) {
+    $(`cp-load-${side}`).addEventListener('pointermove', (e) => hoverLoad(side, e));
+    $(`cp-load-${side}`).addEventListener('pointerleave', Viz.chartTip.hide);
+    if (ST.strip) {
+      $(`cp-strip-${side}`).addEventListener('pointermove', (e) => hoverStrip(side, e));
+      $(`cp-strip-${side}`).addEventListener('pointerleave', Viz.chartTip.hide);
+    }
+  }
+  if ('ResizeObserver' in window) {
+    const ids = ['cp-load-L', 'cp-load-R', 'cp-diff-chart', ...(ST.strip ? ['cp-strip-L', 'cp-strip-R'] : [])];
+    const ro = new ResizeObserver((ents) => {
+      let changed = false;
+      for (const en of ents) { const w = Math.round(en.contentRect.width); if (w && widths[en.target.id] !== w) { widths[en.target.id] = w; changed = true; } }
+      if (changed) { rebuildCharts(); engine.redraw(); }
+    });
+    ids.forEach((id) => ro.observe($(id)));
+  }
+
+  // the numbers on screen must equal MODEL.run for the current situation and lanes
+  Viz.addChecks(() => {
+    const rows = [];
+    for (const el of document.querySelectorAll('#cp-metrics .bar-val[data-metric]')) {
+      const k = el.dataset.metric, side = el.dataset.side;
+      const want = runOf(state.sit, state[side]).metrics[k];
+      rows.push({ name: `화면 지표 ${k} (${state.sit}, ${side} ${state[side]})`, want: want == null ? '—' : fmtVal(want, MDEF[k]), got: el.firstChild ? el.firstChild.textContent : '' });
+    }
+    const cells = [...document.querySelectorAll('#cp-table tbody tr')].map((tr) => [Number(tr.cells[1].textContent), Number(tr.cells[2].textContent)]);
+    rows.push({ name: `숫자 표 = MODEL.run().perSec (${state.sit}, 처음 ${state.range}${UNIT})`, want: SIDES.map((s) => runOf(state.sit, state[s]).perSec.slice(0, state.range).map((v) => v ?? 0)), got: [cells.map((c) => c[0]), cells.map((c) => c[1])] });
+    rows.push({ name: '결론 한 줄이 비지 않았어요', want: true, got: $('cp-verdict').textContent.trim().length > 0 });
+    return rows;
+  });
+  window.__compare = { engine, state, runOf, setSituation, setLane, setDiff, verdict: () => $('cp-verdict').textContent };
+})();
+</script>
+</body>
+</html>

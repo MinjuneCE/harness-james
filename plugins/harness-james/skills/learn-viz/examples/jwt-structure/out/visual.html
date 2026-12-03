@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JWT 구조 분해도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* ④ anatomy: one block on a dashed assembly axis; a slider pulls it apart into numbered layers with flow arrows in the gaps */
+.anat { display: grid; gap: 18px; }
+.anat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.explode { display: grid; grid-template-columns: auto minmax(120px, 260px) auto; align-items: center; gap: 10px; min-width: 0; }
+.explode label { font-weight: 600; font-size: 14px; }
+.explode input { width: 100%; accent-color: var(--accent); margin: 0; }
+.explode .ends { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
+.toggles legend { float: left; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; margin-right: 6px; padding: 0; }
+.toggles label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; min-height: 32px; }
+.toggles input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+.assembly { position: relative; min-height: 80px; }
+.axis { position: absolute; left: 21px; top: -8px; bottom: -8px; width: 0; border-left: 1.5px dashed var(--border); }
+.layer { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--lc, var(--border)); border-radius: var(--r); }
+.layer.off { background: var(--bg); border-style: dashed; border-left-style: solid; }
+.layer.off .layer-body { visibility: hidden; }
+.layer-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px 12px 10px; min-height: 56px; }
+.callout { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--text); color: var(--bg); flex: none; }
+.layer.off .callout { background: var(--muted); }
+.layer-name h2 { font-size: 16px; }
+.layer-name .sub { display: block; font-size: 13px; color: var(--muted); }
+.layer-head .state { font-size: 12px; color: var(--muted); }
+.layer-body { padding: 0 16px 18px 42px; }
+.layer-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.flow { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding-left: 8px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.flow svg { flex: none; color: var(--text); }
+.flow b { color: var(--text); font-weight: 600; }
+.cover { position: absolute; left: 0; right: 0; top: 0; z-index: 9; border-radius: var(--r); background: var(--surface); border: 1.5px solid var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 14px 16px 14px 10px;
+  box-shadow: 0 5px 0 -1px var(--surface), 0 5px 0 0 var(--border), 0 10px 0 -1px var(--surface), 0 10px 0 0 var(--border); }
+.cover .callout { background: var(--accent); color: var(--surface); }
+.cover-text { display: grid; gap: 6px; min-width: 0; }
+.cover h2 { font-size: 16px; }
+.cover p { font-size: 14px; color: var(--muted); }
+.parts { font-family: var(--mono); font-size: 14px; line-height: 2; color: var(--text) !important; overflow-wrap: anywhere; word-break: break-all; }
+.part { padding: 1px 2px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.part-layer { background: color-mix(in srgb, var(--lc) 16%, transparent); box-shadow: inset 0 -3px 0 var(--lc); }
+.part-btn { cursor: pointer; }
+.part-btn:not(.part-layer) { font-weight: 700; padding-inline: 4px; box-shadow: inset 0 -2px 0 var(--muted); }
+.part-btn:hover { box-shadow: inset 0 -3px 0 var(--accent); }
+.part.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.code { font-family: var(--mono); font-size: 13.5px; line-height: 1.7; background: var(--sunk); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln { display: block; min-height: 1.7em; }
+.code .dim { color: var(--muted); }
+.code .warn { font-weight: 700; text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.code strong { font-weight: 700; }
+.code .ln-btn { border: 0; background: transparent; padding: 0 4px; margin: 0 -4px; border-radius: 4px; font: inherit; text-align: left; cursor: pointer; color: inherit; width: calc(100% + 8px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln-btn:hover, .code .ln-btn.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.code .ln-hint { font-family: var(--font); font-size: 11px; color: var(--muted); margin-left: 10px; text-decoration: underline; white-space: nowrap; }
+.code .tag { display: inline-block; font-family: var(--font); font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 8px; border-radius: 999px; border: 1px solid var(--accent); line-height: 1.5; }
+.blk-text { font-size: 14px; }
+.notes { display: grid; gap: 8px; font-size: 14px; margin: 0; padding: 0; list-style: none; }
+.notes li { display: grid; grid-template-columns: minmax(4.6em, auto) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.notes code { font-weight: 700; }
+.pick { display: grid; gap: 6px; }
+.pick > span { font-size: 13px; color: var(--muted); }
+.pseg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
+.pseg button { border: 0; background: transparent; padding: 5px 11px; min-height: 32px; cursor: pointer; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pseg button + button { border-left: 1px solid var(--border); }
+.pseg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.pseg button:focus-visible { outline-offset: -3px; }
+
+.formula { font-family: var(--mono); font-size: 15px; line-height: 2.1; display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+.formula .lead-in { margin-right: .5ch; color: var(--muted); }
+.formula .tok { white-space: pre; border-radius: 4px; }
+.formula button.tok { border: 0; padding: 2px 3px; font: inherit; cursor: pointer; background: var(--sunk); box-shadow: inset 0 -2px 0 var(--border); color: inherit; transition: background-color .2s var(--ease), color .2s var(--ease); }
+.formula button.tok:hover { box-shadow: inset 0 -2px 0 var(--accent); }
+.formula .tok.on { background: var(--accent); color: var(--surface); box-shadow: none; }
+.piece-note { position: relative; margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--border); font-size: 14px; }
+.piece-note::before { content: ""; position: absolute; top: -7px; left: var(--px, 24px); width: 12px; height: 12px; background: var(--sunk); border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: rotate(45deg); transition: left .3s var(--ease); }
+.piece-note b { display: block; font-size: 13px; margin-bottom: 2px; }
+.piece-note .g { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.cover .piece-note { color: var(--text); }
+.readout { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.readout li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+.readout li.has-btn { padding: 0; }
+.readout .ro-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; font-size: 14px; }
+.readout .ro-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.readout code { overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.readout .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.readout li.res { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 8px; }
+.readout li.res .v { font-size: 17px; }
+
+.chart-box { display: grid; gap: 4px; min-width: 0; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.chart-head h3 { font-size: 14px; }
+.btn-sm { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+.chart-legend { font-size: 12px; }
+.chart-legend i { display: inline-block; flex: none; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart text.lbl, .chart .lbl text { fill: var(--text); font-weight: 600; }
+.chart .grid { stroke: var(--grid); }
+.chart [data-focus] { transition: opacity .3s var(--ease); }
+.chart [data-focus].dim { opacity: .14; }
+.chart [data-focus-label] { opacity: 0; transition: opacity .3s var(--ease); }
+.chart [data-focus-label].lit { opacity: 1; }
+.chart [data-set] { cursor: pointer; }
+.chart-foot { font-size: 12px; color: var(--muted); }
+
+.demo { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 10px; background: var(--sunk); min-width: 0; }
+.demo h3 { font-size: 14px; }
+.demo-lead { font-size: 13px; color: var(--muted); }
+.demo-stage { display: grid; grid-template-columns: 82px minmax(0, 1fr) 118px; align-items: stretch; min-height: 140px; }
+.party { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px; font-size: 12px; display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.party b { font-size: 12.5px; }
+.party > span { color: var(--muted); }
+.ledger { font-family: var(--mono); font-size: 11px; display: grid; gap: 2px; min-height: 2.6em; }
+.ledger .row { padding: 1px 4px; border-radius: 3px; background: var(--sunk); overflow-wrap: anywhere; transition: background-color .3s var(--ease); }
+.ledger .row.flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.count { font-size: 12px; color: var(--text) !important; }
+.count .num { font-size: 18px; font-weight: 700; }
+.count.bad .num { text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.track { position: relative; min-width: 0; overflow: hidden; }
+.track::before, .track::after { content: ""; position: absolute; left: 6px; right: 6px; border-top: 1.5px dashed var(--border); }
+.track::before { top: 34%; }
+.track::after { top: 70%; }
+.env { position: absolute; left: 4px; top: calc(34% - 12px); height: 24px; max-width: calc(100% - 8px); padding: 0 8px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--text); font-size: 11px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: transform .5s var(--ease), opacity .3s var(--ease); }
+.env.lane-b { top: calc(70% - 12px); border-color: var(--muted); }
+.env.ok { border-color: var(--ok); }
+.env.fail { border-color: var(--fail); }
+.demo-out { font-size: 13px; min-height: 2.8em; }
+.demo-out .say { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
+.demo-ctrl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.demo-switch { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.demo-switch input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+@media (max-width: 900px) {
+  .layer-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .explode { grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  .explode .ends { display: none; }
+  .layer-body { padding: 0 12px 16px 12px; }
+  .axis { display: none; }
+  .formula { font-size: 14px; }
+  .code { font-size: 12px; }
+  .demo-stage { grid-template-columns: 74px minmax(0, 1fr) 100px; }
+  .party { padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .env, .piece-note::before, .formula button.tok, .chart [data-focus], .chart [data-focus-label] { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="anatomy"><b>형식 ④</b> 분해도형</span>
+<span class="reason" id="viz-reason" data-kind="auto">부분과 층이 있는 개념이라 분해도형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">JWT 구조</h1>
+<p class="lead" id="viz-definition"><span class="term" data-term="jwt" tabindex="0">JWT</span>(JSON Web Token)는 헤더, 페이로드, 서명 세 부분을 점으로 이은 한 줄짜리 토큰이에요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>JWT 한 줄을 이루는 세 부분: 헤더, 페이로드, 서명</li><li><span class="term" data-term="claim" tabindex="0">클레임</span>마다 뜻이 무엇이고, 받는 쪽이 <code>exp</code>와 <code>nbf</code>로 시각을 어떻게 검사하는지</li><li>페이로드를 한 글자만 바꿔도 왜 서명이 안 맞는지</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<section class="anat" id="scene-1" aria-labelledby="anat-title">
+<h2 id="anat-title" class="sr-only">JWT 분해도</h2>
+<div class="anat-controls panel">
+<div class="explode"><label for="anat-explode">분해</label><input type="range" id="anat-explode" min="0" max="100" step="1" value="0"><span class="ends" aria-hidden="true">0 조립 · 1 분해</span></div>
+<button type="button" class="btn" id="anat-toggle" data-assemble="조립해 보기" data-disassemble="분해해 보기">분해해 보기</button>
+<fieldset class="toggles"><legend>층</legend><label><input type="checkbox" data-show="0" checked><span>헤더</span></label><label><input type="checkbox" data-show="1" checked><span>페이로드</span></label><label><input type="checkbox" data-show="2" checked><span>서명</span></label></fieldset>
+</div>
+<div class="assembly" id="anat-assembly" data-off="꺼짐">
+<div class="axis" aria-hidden="true"></div>
+<article class="layer" id="scene-2" data-layer="0" style="--lc: var(--s1)" aria-labelledby="ly-t0"><div class="layer-head"><span class="callout num">1</span><div class="layer-name"><h2 id="ly-t0">헤더</h2><span class="sub">토큰을 어떻게 서명했는지 알려 줘요</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-code" data-note-host="n0-0"><pre class="code" aria-label="헤더 JSON"><span class="ln">{</span><button type="button" class="ln ln-btn" data-piece="alg" id="scene-7" aria-pressed="false">  &quot;alg&quot;: &quot;HS256&quot;,<span class="ln-hint">누르면 설명</span></button><button type="button" class="ln ln-btn" data-piece="typ" aria-pressed="false">  &quot;typ&quot;: &quot;JWT&quot;,</button><button type="button" class="ln ln-btn" data-piece="kid" aria-pressed="false">  &quot;kid&quot;: &quot;demo-key-1&quot;</button><span class="ln">}</span></pre><div class="piece-note" data-note="n0-0" hidden aria-live="polite"></div></div><div class="blk blk-code" data-note-host="n0-1"><pre class="code" aria-label="base64url로 적은 헤더"><button type="button" class="ln ln-btn" data-piece="base64url" id="scene-6" aria-pressed="false">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImRlbW8ta2V5LTEifQ<span class="ln-hint">어떻게 적었나요?</span></button></pre><div class="piece-note" data-note="n0-1" hidden aria-live="polite"></div></div></div><div class="col"><ul class="blk notes"><li><code>alg</code><span>서명 방법이에요. 여기서는 <code>HS256</code>(SHA-256 <span class="term" data-term="hmac" tabindex="0">HMAC</span>, 키를 넣은 해시)이에요.</span></li><li><code>typ</code><span>이 글의 종류예요. JWT라고 적어요.</span></li><li><code>kid</code><span>어느 키로 서명했는지 알려 주는 이름표예요.</span></li></ul><p class="blk blk-text">헤더 JSON은 공백 없이 한 줄로 적은 뒤 <span class="term" data-term="b64url" tabindex="0">base64url</span>(URL용 글자 적기)로 바꿔요. 그 결과가 토큰의 첫 부분이에요.</p></div></div></div></article><div class="flow" data-flow="0"><svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 2 V32" stroke="currentColor" stroke-width="2" fill="none"></path><path d="M7 26 L14 36 L21 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"></path></svg><span><b>헤더 · 페이로드</b> · 둘 다 <code>base64url</code>로 적고 점(<code>.</code>)으로 이어요</span></div><article class="layer" id="scene-3" data-layer="1" style="--lc: var(--s2)" aria-labelledby="ly-t1"><div class="layer-head"><span class="callout num">2</span><div class="layer-name"><h2 id="ly-t1">페이로드</h2><span class="sub">누가, 누구에게, 언제까지 쓰는 토큰인지 적어요</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-code" data-note-host="n1-0"><pre class="code" aria-label="페이로드 JSON"><span class="ln">{</span><button type="button" class="ln ln-btn" data-piece="iss" aria-pressed="false">  &quot;iss&quot;: &quot;login.example&quot;,<span class="tag">등록</span><span class="ln-hint">누르면 설명</span></button><button type="button" class="ln ln-btn" data-piece="sub" aria-pressed="false">  &quot;sub&quot;: &quot;user-1001&quot;,<span class="tag">등록</span></button><button type="button" class="ln ln-btn" data-piece="aud" aria-pressed="false">  &quot;aud&quot;: &quot;orders-api&quot;,<span class="tag">등록</span></button><button type="button" class="ln ln-btn" data-piece="exp" aria-pressed="false">  &quot;exp&quot;: 1796086800,<span class="tag">등록</span></button><button type="button" class="ln ln-btn" data-piece="iat" aria-pressed="false">  &quot;iat&quot;: 1796083200,<span class="tag">등록</span></button><button type="button" class="ln ln-btn" data-piece="nbf" aria-pressed="false">  &quot;nbf&quot;: 1796083200,<span class="tag">등록</span></button><button type="button" class="ln ln-btn" data-piece="role" data-unless="tamper" aria-pressed="false">  &quot;role&quot;: &quot;support&quot;<span class="tag">비공개</span></button><button type="button" class="ln warn ln-btn" data-piece="role" data-when="tamper" aria-pressed="false">  &quot;role&quot;: &quot;admin&quot;<span class="tag">바꾼 값</span></button><span class="ln">}</span></pre><div class="piece-note" data-note="n1-0" hidden aria-live="polite"></div></div><div class="blk blk-code" data-note-host="n1-1"><pre class="code" aria-label="base64url로 적은 페이로드"><button type="button" class="ln ln-btn" data-piece="base64url" data-unless="tamper" aria-pressed="false">eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJzdXBwb3J0In0</button><button type="button" class="ln warn ln-btn" data-piece="base64url" data-when="tamper" aria-pressed="false">eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJhZG1pbiJ9</button></pre><div class="piece-note" data-note="n1-1" hidden aria-live="polite"></div></div></div><div class="col"><ul class="blk notes"><li><code>등록</code><span>RFC(인터넷 표준 문서) 7519가 이름과 뜻을 정한 <span class="term" data-term="claim" tabindex="0">클레임</span>(토큰이 담은 주장)이에요. <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>exp</code>, <code>nbf</code>, <code>iat</code>, <code>jti</code> 일곱 개예요. 이 토큰은 <code>jti</code>를 쓰지 않았어요.</span></li><li><code>비공개</code><span>보내는 쪽과 받는 쪽이 따로 정한 이름이에요. 여기서는 <code>role</code>이에요.</span></li><li><code>읽기</code><span>페이로드는 암호화하지 않아요. 누구나 되돌려 읽어요.</span></li></ul><div class="blk pick"><span id="ch-1-3">받는 쪽의 시계를 바꿔 봐요(한국 시각).</span><div class="pseg" role="group" aria-labelledby="ch-1-3"><button type="button" data-choice="now" data-value="1796081400" aria-pressed="false">08:30</button><button type="button" data-choice="now" data-value="1796083800" aria-pressed="true">09:10</button><button type="button" data-choice="now" data-value="1796088600" aria-pressed="false">10:30</button></div></div><ol class="blk readout" data-readout="1-4" aria-label="시각 검사"></ol><div class="blk chart-box"><div class="chart-head"><h3>토큰을 쓸 수 있는 때</h3></div><div class="legend chart-legend" data-legend="1-5"></div><div class="chart" data-chart="1-5" data-key="time" data-height="190"></div><p class="chart-foot">띠 안에 시계가 있어야 받아요. 칸을 누르면 시계가 바뀌어요.</p></div></div></div></div></article><div class="flow" data-flow="1"><svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 2 V32" stroke="currentColor" stroke-width="2" fill="none"></path><path d="M7 26 L14 36 L21 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"></path></svg><span><b>→ 서명</b> · 1층과 2층의 <code>base64url</code> 글을 그대로 서명 계산에 넣어요</span></div><article class="layer" id="scene-4" data-layer="2" style="--lc: var(--s3)" aria-labelledby="ly-t2"><div class="layer-head"><span class="callout num">3</span><div class="layer-name"><h2 id="ly-t2">서명</h2><span class="sub">앞 두 부분이 바뀌지 않았다는 증거예요</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-formula" data-note-host="n2-0"><div class="formula" role="group" aria-label="식 조각"><span class="lead-in">서명 =</span><button type="button" class="tok" data-piece="hmac" aria-pressed="false">HMAC-SHA256(</button><button type="button" class="tok" data-piece="base64url" aria-pressed="false">base64url(헤더)</button><button type="button" class="tok" data-piece="dot" aria-pressed="false"> + &quot;.&quot; + </button><button type="button" class="tok" data-piece="base64url" aria-pressed="false">base64url(페이로드)</button><button type="button" class="tok" data-piece="secret" aria-pressed="false">, secret</button><span class="tok plain">)</span></div><div class="piece-note" data-note="n2-0" data-intro="1" aria-live="polite"><b>조각을 눌러 봐요</b><span>밑줄 친 조각을 눌러 봐요. 서명 계산에 무엇이 들어가는지 하나씩 보여 줘요.</span></div></div><p class="blk blk-text">서명한 JWT는 <span class="term" data-term="jws" tabindex="0">JWS</span>(JSON Web Signature) 꼴을 따라요. 서명 계산에 넣는 글은 토큰의 앞 두 부분과 점 하나예요.</p><div class="blk blk-code" data-note-host="n2-2"><pre class="code" aria-label="토큰에 붙은 서명"><button type="button" class="ln ln-btn" data-piece="signature" id="scene-8" data-action="demo" aria-pressed="false">uJtadyR5r6ebEGI6P8oZwsQWYdQxHdC-ZTo1bL0tvKg<span class="ln-hint">누르면 확인해 봐요</span></button></pre><div class="piece-note" data-note="n2-2" hidden aria-live="polite"></div></div><div class="blk pick"><span id="ch-2-3"><code>alg</code>가 다르면 어떻게 되나요?</span><div class="pseg" role="group" aria-labelledby="ch-2-3"><button type="button" data-choice="alg" data-value="&quot;HS256&quot;" aria-pressed="true">HS256</button><button type="button" data-choice="alg" data-value="&quot;RS256&quot;" aria-pressed="false">RS256</button><button type="button" data-choice="alg" data-value="&quot;none&quot;" aria-pressed="false">none</button></div></div><p class="blk blk-text" data-when="alg=HS256"><code>HS256</code>은 보내는 쪽과 받는 쪽이 비밀 키 하나를 같이 가져요. 키를 가진 쪽은 누구나 서명을 만들어요.</p><p class="blk blk-text" data-when="alg=RS256"><code>RS256</code>은 개인 키로 서명하고 공개 키로 확인해요. 확인만 하는 쪽은 서명을 만들지 못해요.</p><p class="blk blk-text" data-when="alg=none"><strong><code>none</code>은 서명이 비어 있어요.</strong> 받는 쪽은 이 토큰을 거절해요. 허용 목록에 없는 <code>alg</code>도 거절해요.</p></div><div class="col"><div class="blk demo" data-demo="2-7" id="scene-5"><h3>페이로드를 바꾸면 서명이 안 맞아요</h3><p class="demo-lead">받는 쪽은 받은 헤더와 페이로드로 서명을 다시 계산해요. 그 값을 토큰에 붙은 서명과 맞대 봐요.</p><div class="demo-stage"><div class="party party-left"><b>보내는 쪽</b><span>토큰만 가졌어요</span></div><div class="track" data-track aria-hidden="true"></div><div class="party party-right"><b>받는 서버</b><span>비밀 키를 가졌어요</span><div class="ledger" data-ledger></div></div></div><p class="demo-out" data-out aria-live="polite">단추를 누르면 토큰이 받는 서버로 가요. 아래 칸을 켜면 <code>role</code>을 바꾼 토큰이 가요.</p><div class="demo-ctrl"><button type="button" class="btn primary" data-play>▶ 토큰 보내 보기</button><label class="demo-switch"><input type="checkbox" data-switch="tamper"><code>role</code>을 <code>admin</code>으로 바꾸기</label></div></div></div></div></div></article>
+<div class="cover" id="anat-cover"><span class="callout num">↻</span><div class="cover-text"><h2>JWT 한 줄</h2><p>점 두 개가 세 부분을 나눠요. 색은 아래 세 층의 색과 같아요. 조각을 누르거나 분해 손잡이를 밀어 봐요.</p><div class="asm-parts" data-note-host="cover"><p class="parts"><span role="button" tabindex="0" class="part part-layer part-btn" style="--lc: var(--s1)" data-piece="base64url" aria-pressed="false">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImRlbW8ta2V5LTEifQ</span><span role="button" tabindex="0" class="part part-btn" data-piece="dot" aria-pressed="false">.</span><span role="button" tabindex="0" class="part part-layer part-btn" style="--lc: var(--s2)" data-piece="base64url" aria-pressed="false">eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJzdXBwb3J0In0</span><span role="button" tabindex="0" class="part part-btn" data-piece="dot" aria-pressed="false">.</span><span role="button" tabindex="0" class="part part-layer part-btn" style="--lc: var(--s3)" data-piece="signature" aria-pressed="false">uJtadyR5r6ebEGI6P8oZwsQWYdQxHdC-ZTo1bL0tvKg</span></p><div class="piece-note" data-note="cover" hidden aria-live="polite"></div></div></div></div>
+</div>
+</section>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>JWT는 <code>헤더.페이로드.서명</code> 세 부분이에요. 앞 두 부분은 <code>base64url</code>로 적은 JSON이에요.</li><li>페이로드는 누구나 읽어요. 그래서 비밀 값은 넣지 않아요.</li><li>서명은 앞 두 부분을 비밀 키로 계산한 값이에요. 한 글자만 바꿔도 받는 쪽 계산과 안 맞아요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ JWT 페이로드는 남이 못 읽어요.</span><br><span class="fix"><strong><code>base64url</code>은 암호화가 아니에요.</strong> 누구나 되돌려 읽어요. 숨길 값은 넣지 않거나 JWE(암호화한 JWT)를 써요.</span></p><p><span class="no">✕ 헤더가 <code>alg: none</code>이라고 하면 서명 없이 받아도 돼요.</span><br><span class="fix"><strong><code>none</code>은 거절해요.</strong> 받는 쪽은 토큰의 말을 믿지 않고, 자기가 정한 <code>alg</code>만 받아요(RFC 8725 §3.1, §3.2).</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>비밀 키는 이 페이지에 적은 연습용이에요. 실제 키는 코드와 저장소 밖에 둬요.</li><li>시각 검사의 시계 오차 여유는 0초로 봐요.</li><li><code>RS256</code>은 글로만 보여 줘요. 계산은 <code>HS256</code>만 해요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="jwt" tabindex="0">JWT</span></li><li><span class="term" data-term="claim" tabindex="0">클레임</span></li><li><span class="term" data-term="b64url" tabindex="0">base64url</span></li><li><span class="term" data-term="hmac" tabindex="0">HMAC</span></li><li><span class="term" data-term="jws" tabindex="0">JWS</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://www.rfc-editor.org/rfc/rfc7519" target="_blank" rel="noopener">RFC 7519, JSON Web Token (JWT)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc7515" target="_blank" rel="noopener">RFC 7515, JSON Web Signature (JWS)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc8725" target="_blank" rel="noopener">RFC 8725, JSON Web Token Best Current Practices</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz JWT 구조">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz JWT 구조</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"jwt-structure","title":"JWT 구조","docTitle":"JWT 구조 분해도","format":"anatomy","reason":{"kind":"auto","text":"부분과 층이 있는 개념이라 분해도형으로 보여 줘요."},"definition":"[[jwt]](JSON Web Token)는 헤더, 페이로드, 서명 세 부분을 점으로 이은 한 줄짜리 토큰이에요.","learn":["JWT 한 줄을 이루는 세 부분: 헤더, 페이로드, 서명","[[claim|클레임]]마다 뜻이 무엇이고, 받는 쪽이 `exp`와 `nbf`로 시각을 어떻게 검사하는지","페이로드를 한 글자만 바꿔도 왜 서명이 안 맞는지"],"terms":{"jwt":{"name":"JWT","def":"JSON Web Token이에요. 주고받을 주장(클레임)을 JSON으로 적고, 서명을 붙여 한 줄 글로 만든 토큰이에요(RFC 7519)."},"claim":{"name":"클레임","def":"토큰이 담은 주장 하나예요. 이름과 값의 짝이에요. 예: `\"sub\": \"user-1001\"`."},"b64url":{"name":"base64url","def":"바이트를 URL에 넣어도 되는 글자 64개(`A–Z a–z 0–9 - _`)로 적는 방법이에요. 끝의 `=`는 빼요. 암호화가 아니에요."},"hmac":{"name":"HMAC","def":"비밀 키를 섞어 계산한 해시예요. 키를 모르면 같은 값을 만들 수 없어요. `HS256`은 SHA-256으로 계산한 HMAC이에요."},"jws":{"name":"JWS","def":"JSON Web Signature예요. 서명한 JWT가 따르는 꼴이에요(RFC 7515)."}},"recap":{"core":["JWT는 `헤더.페이로드.서명` 세 부분이에요. 앞 두 부분은 `base64url`로 적은 JSON이에요.","페이로드는 누구나 읽어요. 그래서 비밀 값은 넣지 않아요.","서명은 앞 두 부분을 비밀 키로 계산한 값이에요. 한 글자만 바꿔도 받는 쪽 계산과 안 맞아요."],"myths":[{"claim":"JWT 페이로드는 남이 못 읽어요.","fix":"**`base64url`은 암호화가 아니에요.** 누구나 되돌려 읽어요. 숨길 값은 넣지 않거나 JWE(암호화한 JWT)를 써요."},{"claim":"헤더가 `alg: none`이라고 하면 서명 없이 받아도 돼요.","fix":"**`none`은 거절해요.** 받는 쪽은 토큰의 말을 믿지 않고, 자기가 정한 `alg`만 받아요(RFC 8725 §3.1, §3.2)."}],"simplified":["비밀 키는 이 페이지에 적은 연습용이에요. 실제 키는 코드와 저장소 밖에 둬요.","시각 검사의 시계 오차 여유는 0초로 봐요.","`RS256`은 글로만 보여 줘요. 계산은 `HS256`만 해요."]},"sources":[{"label":"RFC 7519, JSON Web Token (JWT)","url":"https://www.rfc-editor.org/rfc/rfc7519"},{"label":"RFC 7515, JSON Web Signature (JWS)","url":"https://www.rfc-editor.org/rfc/rfc7515"},{"label":"RFC 8725, JSON Web Token Best Current Practices","url":"https://www.rfc-editor.org/rfc/rfc8725"}],"stage":{"title":"JWT 분해도","explode":0,"vars":{"now":1796083800,"alg":"HS256","tamper":false,"sigShort":"uJtadyR5r6…","recalcShort":"uJtadyR5r6…","nowClock":"09:10"},"assembled":{"title":"JWT 한 줄","text":"점 두 개가 세 부분을 나눠요. 색은 아래 세 층의 색과 같아요. 조각을 누르거나 분해 손잡이를 밀어 봐요.","parts":[{"text":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImRlbW8ta2V5LTEifQ","layer":1,"piece":"base64url"},{"text":".","piece":"dot"},{"text":"eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJzdXBwb3J0In0","layer":2,"piece":"base64url"},{"text":".","piece":"dot"},{"text":"uJtadyR5r6ebEGI6P8oZwsQWYdQxHdC-ZTo1bL0tvKg","layer":3,"piece":"signature"}]},"pieces":{"base64url":{"name":"base64url · 글자로 적기","text":"`base64url`은 바이트를 URL에 넣어도 되는 글자 64개로 적는 방법이에요. 끝의 `=`는 빼요. 암호화가 아니라서 누구나 되돌려 읽어요.","scene":true},"dot":{"name":". · 나누는 점","text":"점(`.`)이 세 부분을 나눠요. 점은 서명할 글에도 들어가요. 그래서 점 하나만 바뀌어도 서명이 안 맞아요."},"alg":{"name":"alg · 서명 방법","text":"`alg`는 서명에 쓴 방법이에요. 받는 쪽은 토큰이 적은 `alg`를 그대로 믿지 않아요. 자기가 허용한 `alg`만 받고, `none`은 거절해요.","scene":true},"typ":{"name":"typ · 종류","text":"`typ`은 이 글이 JWT라는 표시예요. 빼도 돼요."},"kid":{"name":"kid · 키 이름표","text":"`kid`는 키 이름표예요. 받는 쪽은 이 이름으로 여러 키 가운데 확인할 키를 골라요."},"iss":{"name":"iss · 발급자","text":"`iss`는 토큰을 만든 쪽이에요. 받는 쪽은 믿는 발급자인지 봐요."},"sub":{"name":"sub · 주체","text":"`sub`는 토큰이 가리키는 대상이에요. 여기서는 사용자 `user-1001`이에요."},"aud":{"name":"aud · 받을 쪽","text":"`aud`는 이 토큰을 받을 서비스예요. 받는 쪽은 자기 이름이 없으면 거절해요."},"exp":{"name":"exp · 만료 시각","text":"`exp`는 만료 시각이에요. 1970년부터 센 초예요. 여기서는 한국 시각 10:00이에요. 이 시각부터 받는 쪽은 거절해요.","chart":"그래프: 오른쪽 점선"},"iat":{"name":"iat · 발급 시각","text":"`iat`는 토큰을 만든 시각이에요. 여기서는 한국 시각 09:00이에요. 검사에는 쓰지 않아도 돼요.","chart":"그래프: 위의 점"},"nbf":{"name":"nbf · 시작 시각","text":"`nbf`는 이 시각 전에는 쓰지 말라는 뜻이에요. 여기서는 발급 시각과 같아요.","chart":"그래프: 왼쪽 실선"},"role":{"name":"role · 비공개 클레임","text":"`role`은 RFC가 정하지 않은 이름이에요. 보내는 쪽과 받는 쪽이 따로 정해요. 서명이 값을 지키지만, 아무나 읽어요."},"hmac":{"name":"HMAC-SHA256 · 서명 계산","text":"같은 키와 같은 글을 넣으면 늘 같은 32바이트가 나와요. 글이 한 글자만 바뀌어도 결과가 크게 달라요."},"secret":{"name":"secret · 비밀 키","text":"보내는 쪽과 받는 쪽만 아는 키예요. 이 페이지의 키 `learn-viz-demo-secret-32-bytes!!`는 연습용이에요."},"signature":{"name":"서명 · 세 번째 부분","text":"HMAC 결과 32바이트를 `base64url`로 적은 43글자예요. 받는 쪽은 서명을 다시 계산해 이 값과 맞대 봐요.","scene":true}},"layers":[{"name":"헤더","short":"헤더","sub":"토큰을 어떻게 서명했는지 알려 줘요","covers":[1],"flow":{"label":"헤더 · 페이로드","text":"둘 다 `base64url`로 적고 점(`.`)으로 이어요"},"blocks":[{"type":"code","label":"헤더 JSON","lines":[{"text":"{"},{"text":"  \"alg\": \"HS256\",","piece":"alg","hint":"누르면 설명"},{"text":"  \"typ\": \"JWT\",","piece":"typ"},{"text":"  \"kid\": \"demo-key-1\"","piece":"kid"},{"text":"}"}]},{"type":"code","label":"base64url로 적은 헤더","lines":[{"text":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImRlbW8ta2V5LTEifQ","piece":"base64url","hint":"어떻게 적었나요?"}]},{"type":"notes","side":true,"items":[{"label":"alg","text":"서명 방법이에요. 여기서는 `HS256`(SHA-256 [[hmac]], 키를 넣은 해시)이에요."},{"label":"typ","text":"이 글의 종류예요. JWT라고 적어요."},{"label":"kid","text":"어느 키로 서명했는지 알려 주는 이름표예요."}]},{"type":"text","side":true,"text":"헤더 JSON은 공백 없이 한 줄로 적은 뒤 [[b64url]](URL용 글자 적기)로 바꿔요. 그 결과가 토큰의 첫 부분이에요."}]},{"name":"페이로드","short":"페이로드","sub":"누가, 누구에게, 언제까지 쓰는 토큰인지 적어요","covers":[2],"flow":{"label":"→ 서명","text":"1층과 2층의 `base64url` 글을 그대로 서명 계산에 넣어요"},"blocks":[{"type":"code","label":"페이로드 JSON","lines":[{"text":"{"},{"text":"  \"iss\": \"login.example\",","piece":"iss","tag":"등록","hint":"누르면 설명"},{"text":"  \"sub\": \"user-1001\",","piece":"sub","tag":"등록"},{"text":"  \"aud\": \"orders-api\",","piece":"aud","tag":"등록"},{"text":"  \"exp\": 1796086800,","piece":"exp","tag":"등록"},{"text":"  \"iat\": 1796083200,","piece":"iat","tag":"등록"},{"text":"  \"nbf\": 1796083200,","piece":"nbf","tag":"등록"},{"text":"  \"role\": \"support\"","piece":"role","tag":"비공개","unless":"tamper"},{"text":"  \"role\": \"admin\"","piece":"role","tag":"바꾼 값","style":"warn","when":"tamper"},{"text":"}"}]},{"type":"code","label":"base64url로 적은 페이로드","lines":[{"text":"eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJzdXBwb3J0In0","piece":"base64url","unless":"tamper"},{"text":"eyJpc3MiOiJsb2dpbi5leGFtcGxlIiwic3ViIjoidXNlci0xMDAxIiwiYXVkIjoib3JkZXJzLWFwaSIsImV4cCI6MTc5NjA4NjgwMCwiaWF0IjoxNzk2MDgzMjAwLCJuYmYiOjE3OTYwODMyMDAsInJvbGUiOiJhZG1pbiJ9","piece":"base64url","style":"warn","when":"tamper"}]},{"type":"notes","side":true,"items":[{"label":"등록","text":"RFC(인터넷 표준 문서) 7519가 이름과 뜻을 정한 [[claim|클레임]](토큰이 담은 주장)이에요. `iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti` 일곱 개예요. 이 토큰은 `jti`를 쓰지 않았어요."},{"label":"비공개","text":"보내는 쪽과 받는 쪽이 따로 정한 이름이에요. 여기서는 `role`이에요."},{"label":"읽기","text":"페이로드는 암호화하지 않아요. 누구나 되돌려 읽어요."}]},{"type":"choice","side":true,"var":"now","label":"받는 쪽의 시계를 바꿔 봐요(한국 시각).","options":[{"value":1796081400,"label":"08:30"},{"value":1796083800,"label":"09:10"},{"value":1796088600,"label":"10:30"}]},{"type":"readout","side":true,"label":"시각 검사"},{"type":"chart","side":true,"key":"time","height":190,"title":"토큰을 쓸 수 있는 때","foot":"띠 안에 시계가 있어야 받아요. 칸을 누르면 시계가 바뀌어요."}]},{"name":"서명","short":"서명","sub":"앞 두 부분이 바뀌지 않았다는 증거예요","covers":[3],"blocks":[{"type":"formula","lead":"서명 =","intro":"밑줄 친 조각을 눌러 봐요. 서명 계산에 무엇이 들어가는지 하나씩 보여 줘요.","tokens":[{"text":"HMAC-SHA256(","piece":"hmac"},{"text":"base64url(헤더)","piece":"base64url"},{"text":" + \".\" + ","piece":"dot"},{"text":"base64url(페이로드)","piece":"base64url"},{"text":", secret","piece":"secret"},{"text":")"}]},{"type":"text","text":"서명한 JWT는 [[jws]](JSON Web Signature) 꼴을 따라요. 서명 계산에 넣는 글은 토큰의 앞 두 부분과 점 하나예요."},{"type":"code","label":"토큰에 붙은 서명","lines":[{"text":"uJtadyR5r6ebEGI6P8oZwsQWYdQxHdC-ZTo1bL0tvKg","piece":"signature","hint":"누르면 확인해 봐요","action":"demo"}]},{"type":"choice","var":"alg","label":"`alg`가 다르면 어떻게 되나요?","options":[{"value":"HS256","label":"HS256"},{"value":"RS256","label":"RS256"},{"value":"none","label":"none"}]},{"type":"text","when":"alg=HS256","text":"`HS256`은 보내는 쪽과 받는 쪽이 비밀 키 하나를 같이 가져요. 키를 가진 쪽은 누구나 서명을 만들어요."},{"type":"text","when":"alg=RS256","text":"`RS256`은 개인 키로 서명하고 공개 키로 확인해요. 확인만 하는 쪽은 서명을 만들지 못해요."},{"type":"text","when":"alg=none","text":"**`none`은 서명이 비어 있어요.** 받는 쪽은 이 토큰을 거절해요. 허용 목록에 없는 `alg`도 거절해요."},{"type":"demo","side":true,"scene":"페이로드를 바꾼 토큰 확인","title":"페이로드를 바꾸면 서명이 안 맞아요","lead":"받는 쪽은 받은 헤더와 페이로드로 서명을 다시 계산해요. 그 값을 토큰에 붙은 서명과 맞대 봐요.","left":{"name":"보내는 쪽","sub":"토큰만 가졌어요"},"right":{"name":"받는 서버","sub":"비밀 키를 가졌어요"},"play":"▶ 토큰 보내 보기","idle":"단추를 누르면 토큰이 받는 서버로 가요. 아래 칸을 켜면 `role`을 바꾼 토큰이 가요.","switch":{"var":"tamper","label":"`role`을 `admin`으로 바꾸기","onText":"페이로드의 `role`을 `admin`으로 바꿨어요. 서명은 그대로예요. 보내 봐요.","offText":"원래 토큰으로 돌렸어요. 보내 봐요."},"steps":[{"move":"right","label":"토큰 · role=support","pause":120},{"ledger":"다시 계산 {{recalcShort}}","pause":360},{"ledger":"붙은 서명 {{sigShort}}","say":"두 값이 같아요. 서명이 맞으니 요청을 받아요.","sayTone":"ok","pause":200},{"move":"left","label":"200 받음","tone":"ok","pause":0}],"altSteps":[{"move":"right","label":"토큰 · role=admin","tone":"fail","pause":120},{"ledger":"다시 계산 {{recalcShort}}","pause":360},{"ledger":"붙은 서명 {{sigShort}}","say":"두 값이 달라요. 비밀 키가 없으면 맞는 서명을 만들 수 없어요. 요청을 거절해요.","sayTone":"fail","pause":200},{"move":"left","label":"401 거절","tone":"fail","pause":0}]}]}]}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"JWT 분해도"},{"id":"scene-2","title":"1층 헤더","covers":[1]},{"id":"scene-3","title":"2층 페이로드","covers":[2]},{"id":"scene-4","title":"3층 서명","covers":[3]},{"id":"scene-5","title":"페이로드를 바꾼 토큰 확인"},{"id":"scene-6","title":"base64url · 글자로 적기"},{"id":"scene-7","title":"alg · 서명 방법"},{"id":"scene-8","title":"서명 · 세 번째 부분"}]</script>
+<script>
+const MODEL = {
+  get TOKEN() { const enc = (o) => MODEL.b64urlEncode(MODEL.utf8(JSON.stringify(o))); const hp = `${enc(MODEL.HEADER)}.${enc(MODEL.PAYLOAD)}`; return `${hp}.${MODEL.hs256(hp)}`; },
+  SIG_TAMPERED: 'MZKNZ4TDh3SZ1gt7tTHnUnKlRD9D1708f2jLL4z3Liw',
+  DEMO_KEY: 'learn-viz-demo-secret-32-bytes!!',
+  HEADER: { alg: 'HS256', typ: 'JWT', kid: 'demo-key-1' },
+  PAYLOAD: { iss: 'login.example', sub: 'user-1001', aud: 'orders-api', exp: 1796086800, iat: 1796083200, nbf: 1796083200, role: 'support' },
+  TAMPER: { role: 'admin' },
+  ALLOWED: ['HS256'],
+  KST: 9 * 3600,
+
+  utf8(s) { return Array.from(new TextEncoder().encode(s)); },
+  b64urlEncode(bytes) {
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      out += A[(n >> 18) & 63] + A[(n >> 12) & 63];
+      if (i + 1 < bytes.length) out += A[(n >> 6) & 63];
+      if (i + 2 < bytes.length) out += A[n & 63];
+    }
+    return out;
+  },
+  b64urlDecode(s) {
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const out = [];
+    let buf = 0;
+    let bits = 0;
+    for (const ch of s) {
+      const v = A.indexOf(ch);
+      if (v < 0) throw new Error(`base64url이 아닌 글자: ${ch}`);
+      buf = (buf << 6) | v;
+      bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); }
+    }
+    return out;
+  },
+  text(bytes) { return new TextDecoder().decode(new Uint8Array(bytes)); },
+  json(part) { return JSON.parse(MODEL.text(MODEL.b64urlDecode(part))); },
+
+  sha256(msg) {
+    const K = [];
+    const H = [];
+    const frac = (x) => ((x - Math.floor(x)) * 4294967296) >>> 0;
+    for (let p = 2, found = 0; found < 64; p += 1) {
+      let prime = true;
+      for (let d = 2; d * d <= p; d += 1) if (p % d === 0) { prime = false; break; }
+      if (!prime) continue;
+      if (found < 8) H.push(frac(Math.sqrt(p)));
+      K.push(frac(Math.cbrt(p)));
+      found += 1;
+    }
+    const bytes = msg.slice();
+    const bitLen = msg.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i -= 1) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const w = new Array(64);
+    for (let off = 0; off < bytes.length; off += 64) {
+      for (let i = 0; i < 16; i += 1) w[i] = ((bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3]) >>> 0;
+      for (let i = 16; i < 64; i += 1) {
+        const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i += 1) {
+        const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+    }
+    const out = [];
+    for (const v of H) out.push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+    return out;
+  },
+  hmac(key, msg) {
+    let k = key.length > 64 ? MODEL.sha256(key) : key.slice();
+    while (k.length < 64) k.push(0);
+    const inner = MODEL.sha256(k.map((x) => x ^ 0x36).concat(msg));
+    return MODEL.sha256(k.map((x) => x ^ 0x5c).concat(inner));
+  },
+  hs256(input) { return MODEL.b64urlEncode(MODEL.hmac(MODEL.utf8(MODEL.DEMO_KEY), MODEL.utf8(input))); },
+
+  parts(token) { return (token || MODEL.TOKEN).split('.'); },
+  tamperedPayload() { return MODEL.b64urlEncode(MODEL.utf8(JSON.stringify({ ...MODEL.PAYLOAD, ...MODEL.TAMPER }))); },
+  tamperedToken() { const [h, , s] = MODEL.parts(); return `${h}.${MODEL.tamperedPayload()}.${s}`; },
+  noneToken() {
+    const h = MODEL.b64urlEncode(MODEL.utf8(JSON.stringify({ alg: 'none', typ: 'JWT' })));
+    return `${h}.${MODEL.parts()[1]}.`;
+  },
+  verify(token, now) {
+    const p = MODEL.parts(token);
+    if (p.length !== 3) return { ok: false, why: '세 부분이 아니에요' };
+    let header;
+    let payload;
+    try { header = MODEL.json(p[0]); payload = MODEL.json(p[1]); } catch (e) { return { ok: false, why: '읽을 수 없어요' }; }
+    if (!MODEL.ALLOWED.includes(header.alg)) return { ok: false, why: `허용하지 않은 alg ${header.alg}` };
+    if (MODEL.hs256(`${p[0]}.${p[1]}`) !== p[2]) return { ok: false, why: '서명이 안 맞아요' };
+    if (now != null && now < payload.nbf) return { ok: false, why: 'nbf 전이에요' };
+    if (now != null && now >= payload.exp) return { ok: false, why: 'exp가 지났어요' };
+    return { ok: true, why: '받아요' };
+  },
+  clock(t) {
+    const d = new Date((t + MODEL.KST) * 1000);
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  },
+
+  vars(s) {
+    const sig = MODEL.parts()[2];
+    const re = MODEL.hs256(`${MODEL.parts()[0]}.${s.tamper ? MODEL.tamperedPayload() : MODEL.parts()[1]}`);
+    return {
+      sigShort: `${sig.slice(0, 10)}…`,
+      recalcShort: `${re.slice(0, 10)}…`,
+      nowClock: MODEL.clock(s.now),
+    };
+  },
+
+  readout(s) {
+    const P = MODEL.PAYLOAD;
+    const a = P.nbf <= s.now;
+    const b = s.now < P.exp;
+    return {
+      rows: [
+        { piece: 'nbf', code: `nbf ${P.nbf} ≤ 지금 ${s.now}`, value: a ? '맞아요' : '아니에요' },
+        { piece: 'exp', code: `지금 ${s.now} < exp ${P.exp}`, value: b ? '맞아요' : '아니에요' },
+      ],
+      total: { text: `받는 쪽 시계 ${MODEL.clock(s.now)}(한국 시각)일 때`, value: a && b ? '받아요' : '거절해요' },
+    };
+  },
+
+  chart(g, s) {
+    const { W, H, el } = g;
+    const P = MODEL.PAYLOAD;
+    const t0 = P.iat - 3600;
+    const t1 = P.exp + 3600;
+    const m = { l: 16, r: 16, t: 30, b: 34 };
+    const x = g.linear(t0, t1, m.l, W - m.r);
+    const yb = H - m.b;
+    const ok = P.nbf <= s.now && s.now < P.exp;
+    let o = '';
+    o += el('line', { class: 'grid', x1: m.l, x2: W - m.r, y1: yb, y2: yb });
+    for (let t = t0; t <= t1; t += 1800) {
+      o += el('line', { class: 'grid', x1: x(t), x2: x(t), y1: yb, y2: yb + 4 });
+      if ((t - t0) % 3600 === 0) o += el('text', { x: x(t), y: yb + 17, 'text-anchor': 'middle' }, MODEL.clock(t));
+    }
+    o += el('text', { x: W - m.r, y: H - 2, 'text-anchor': 'end' }, '한국 시각');
+    o += el('g', { 'data-focus': 'nbf exp' }, el('rect', { x: x(P.nbf), y: m.t, width: x(P.exp) - x(P.nbf), height: yb - m.t, fill: 'var(--s2)', opacity: 0.16 })
+      + el('text', { x: (x(P.nbf) + x(P.exp)) / 2, y: m.t + 16, 'text-anchor': 'middle' }, '쓸 수 있는 때'));
+    o += el('g', { 'data-focus': 'nbf' }, el('line', { x1: x(P.nbf), x2: x(P.nbf), y1: m.t - 6, y2: yb, stroke: 'var(--s1)', 'stroke-width': 2 })
+      + el('text', { x: x(P.nbf) - 4, y: m.t - 10, 'text-anchor': 'end' }, 'nbf'));
+    o += el('g', { 'data-focus': 'iat' }, el('circle', { cx: x(P.iat), cy: m.t + 34, r: 5, fill: 'var(--s1)', stroke: 'var(--surface)', 'stroke-width': 2 })
+      + el('text', { x: x(P.iat) - 8, y: m.t + 38, 'text-anchor': 'end' }, 'iat'));
+    o += el('g', { 'data-focus': 'exp' }, el('line', { x1: x(P.exp), x2: x(P.exp), y1: m.t - 6, y2: yb, stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-dasharray': '5 3' })
+      + el('text', { x: x(P.exp) + 4, y: m.t - 10 }, 'exp'));
+    o += el('g', { 'data-focus-label': 'nbf iat', class: 'lbl' }, el('text', { x: x(P.nbf) + 6, y: yb - 8 }, MODEL.clock(P.nbf)));
+    o += el('g', { 'data-focus-label': 'exp', class: 'lbl' }, el('text', { x: x(P.exp) - 6, y: yb - 8, 'text-anchor': 'end' }, MODEL.clock(P.exp)));
+    const nx = x(s.now);
+    const ny = (m.t + yb) / 2 + 14;
+    const markShape = ok
+      ? el('circle', { cx: nx, cy: ny, r: 6, fill: 'var(--ok)' })
+      : el('path', { d: `M${nx - 5},${ny - 5}L${nx + 5},${ny + 5}M${nx + 5},${ny - 5}L${nx - 5},${ny + 5}`, stroke: 'var(--fail)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+    const anchor = nx > W - 90 ? 'end' : 'start';
+    const tx = anchor === 'end' ? nx - 10 : nx + 10;
+    o += el('g', {}, el('line', { x1: nx, x2: nx, y1: m.t + 4, y2: yb, stroke: 'var(--text)', 'stroke-width': 1.5 }) + markShape
+      + el('text', { class: 'lbl', x: tx, y: ny + 4, 'text-anchor': anchor }, `지금 ${MODEL.clock(s.now)} · ${ok ? '받아요' : '거절해요'}`));
+    const zones = [[t0, P.nbf, 1796081400], [P.nbf, P.exp, 1796083800], [P.exp, t1, 1796088600]];
+    for (const [a, b, v] of zones) o += el('rect', { x: x(a), y: m.t, width: x(b) - x(a), height: yb - m.t, fill: 'transparent', 'data-set': `now=${v}`, 'data-tip': `지금을 ${MODEL.clock(v)}로\n누르면 시계가 바뀌어요` });
+    return {
+      svg: o,
+      legend: [
+        { label: '쓸 수 있는 때(nbf ≤ 지금 < exp)', kind: 'band', color: 'var(--s2)' },
+        { label: 'nbf', kind: 'line', color: 'var(--s1)' },
+        { label: 'exp', kind: 'dash', color: 'var(--s1)' },
+        { label: 'iat', kind: 'dot', color: 'var(--s1)' },
+      ],
+    };
+  },
+
+  checks() {
+    const [h, p, sig] = MODEL.parts();
+    const rows = [
+      { name: '토큰은 점 두 개로 나눈 세 부분', want: 3, got: MODEL.parts().length },
+      { name: '헤더를 되돌려 읽은 값', want: MODEL.HEADER, got: MODEL.json(h) },
+      { name: '페이로드를 되돌려 읽은 값', want: MODEL.PAYLOAD, got: MODEL.json(p) },
+      { name: '헤더 JSON을 다시 base64url로 적은 값', want: h, got: MODEL.b64urlEncode(MODEL.utf8(JSON.stringify(MODEL.HEADER))) },
+      { name: 'SHA-256("abc") 알려진 값', want: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', got: MODEL.sha256(MODEL.utf8('abc')).map((b) => b.toString(16).padStart(2, '0')).join('') },
+      { name: '페이지에서 다시 계산한 HS256 서명', want: sig, got: MODEL.hs256(`${h}.${p}`) },
+      { name: '서명은 32바이트, 43글자', want: [32, 43], got: [MODEL.b64urlDecode(sig).length, sig.length] },
+      { name: 'base64url에는 = + / 가 없음', want: false, got: /[=+/]/.test(MODEL.TOKEN) },
+      { name: 'role을 바꾼 페이로드의 서명', want: MODEL.SIG_TAMPERED, got: MODEL.hs256(`${h}.${MODEL.tamperedPayload()}`) },
+      { name: '원래 토큰은 09:10에 받음', want: true, got: MODEL.verify(MODEL.TOKEN, 1796083800).ok },
+      { name: 'role을 바꾼 토큰은 거절', want: '서명이 안 맞아요', got: MODEL.verify(MODEL.tamperedToken(), 1796083800).why },
+      { name: 'alg none 토큰은 거절', want: '허용하지 않은 alg none', got: MODEL.verify(MODEL.noneToken(), 1796083800).why },
+      { name: '10:30이면 exp가 지나 거절', want: 'exp가 지났어요', got: MODEL.verify(MODEL.TOKEN, 1796088600).why },
+      { name: 'iat는 2026-12-01 09:00 한국 시각', want: '2026-12-01T00:00:00.000Z', got: new Date(MODEL.PAYLOAD.iat * 1000).toISOString() },
+      { name: 'exp - iat = 1시간', want: 3600, got: MODEL.PAYLOAD.exp - MODEL.PAYLOAD.iat },
+    ];
+    if (typeof DATA !== 'undefined' && DATA && DATA.stage && DATA.stage.assembled) {
+      rows.push({ name: '조립한 모습의 글 = 토큰', want: MODEL.TOKEN, got: DATA.stage.assembled.parts.map((x) => x.text).join('') });
+    }
+    return rows;
+  },
+};
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+(() => {
+  const S = DATA.stage;
+  const $ = (id) => document.getElementById(id);
+  const root = $('scene-1');
+  const asm = $('anat-assembly');
+  const cover = $('anat-cover');
+  const slider = $('anat-explode');
+  const toggleBtn = $('anat-toggle');
+  const layers = [...asm.querySelectorAll('.layer')];
+  const flows = layers.map((_, i) => asm.querySelector(`[data-flow="${i}"]`));
+  const N = layers.length;
+  const VAR_RE = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const easeOut = (x) => 1 - (1 - x) ** 3;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const has = (fn) => !!(MODEL && typeof MODEL[fn] === 'function');
+
+  const st = { ...(S.vars || {}), piece: null };
+  let E = typeof S.explode === 'number' ? S.explode : 1;
+  const shown = layers.map(() => true);
+  let noteHost = null;
+  let derived = {};
+
+  const view = () => {
+    const o = {};
+    for (const k of Object.keys(st)) o[k] = Array.isArray(st[k]) ? st[k].slice() : st[k];
+    return o;
+  };
+  const valOf = (n) => (Object.hasOwn(derived, n) ? derived[n] : st[n]);
+  const show = (v) => (v == null ? '…' : String(v));
+  const withVars = (html) => html.replace(VAR_RE, (_, n) => `<span class="var" data-var="${n}">${Viz.esc(show(valOf(n)))}</span>`);
+  const mdv = (t) => withVars(Viz.md(t));
+  const truthy = (v) => !(v === 0 || v === false || v == null || v === '' || v === '0');
+  const condOk = (c) => {
+    const i = c.indexOf('=');
+    if (i < 0) return truthy(valOf(c));
+    return c.slice(i + 1).split('|').includes(String(valOf(c.slice(0, i))));
+  };
+  const visibleByCond = (el) => (!el.dataset.when || condOk(el.dataset.when)) && (!el.dataset.unless || !condOk(el.dataset.unless));
+
+  function computeVars() {
+    derived = {};
+    if (!has('vars')) return;
+    const out = MODEL.vars(view());
+    if (out && typeof out === 'object') derived = out;
+  }
+
+  function hostOf(el) {
+    const h = el.closest('[data-note-host]');
+    return h ? h.dataset.noteHost : null;
+  }
+  function lit() {
+    if (!st.piece) return [];
+    const p = (S.pieces || {})[st.piece] || {};
+    return [st.piece, ...(p.also || [])];
+  }
+
+  function renderPieces() {
+    const on = lit();
+    for (const el of root.querySelectorAll('[data-piece]')) {
+      el.classList.toggle('on', on.includes(el.dataset.piece));
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(el.dataset.piece === st.piece));
+    }
+    for (const box of root.querySelectorAll('.piece-note')) {
+      const host = box.dataset.note;
+      const p = st.piece && host === noteHost ? (S.pieces || {})[st.piece] : null;
+      if (p) {
+        box.hidden = false;
+        box.innerHTML = `<b>${mdv(p.name)}</b><span>${mdv(p.text)}</span>${p.chart ? `<span class="g">${mdv(p.chart)}</span>` : ''}`;
+        const src = root.querySelector(`[data-note-host="${host}"] [data-piece="${st.piece}"]`);
+        if (src) {
+          const nb = box.getBoundingClientRect();
+          const r = src.getBoundingClientRect();
+          if (nb.width) box.style.setProperty('--px', `${Math.round(clamp(r.left - nb.left + Math.min(r.width, 160) / 2 - 6, 12, nb.width - 24))}px`);
+        }
+      } else if (box.dataset.intro) {
+        box.hidden = false;
+        const blk = S.layers[Number(host.slice(1).split('-')[0])].blocks[Number(host.split('-')[1])];
+        box.innerHTML = `<b>조각을 눌러 봐요</b><span>${mdv(blk.intro)}</span>`;
+        box.style.setProperty('--px', '24px');
+      } else {
+        box.hidden = true;
+        box.textContent = '';
+      }
+    }
+  }
+
+  function renderReadouts() {
+    for (const ol of root.querySelectorAll('[data-readout]')) {
+      if (!has('readout')) { ol.innerHTML = ''; continue; }
+      const out = MODEL.readout(view()) || {};
+      const on = lit();
+      const rows = (out.rows || []).map((r) => {
+        const inner = `<code>${Viz.esc(r.code)}</code><span class="v">${Viz.esc(show(r.value))}</span>`;
+        if (!r.piece) return `<li>${inner}</li>`;
+        return `<li class="has-btn${on.includes(r.piece) ? ' on' : ''}"><button type="button" class="ro-btn" data-row-piece="${Viz.esc(r.piece)}">${inner}</button></li>`;
+      });
+      if (out.total) rows.push(`<li class="res"><span>${mdv(out.total.text)}</span><span class="v">${Viz.esc(show(out.total.value))}</span></li>`);
+      ol.innerHTML = rows.join('');
+    }
+  }
+
+  const attrStr = (attrs) => Object.entries(attrs || {}).filter(([, v]) => v != null && v !== false)
+    .map(([k, v]) => ` ${k}="${Viz.esc(String(v))}"`).join('');
+  const svgKit = (key, W, H) => ({
+    key, W, H, esc: Viz.esc, fmt: Viz.fmt,
+    el: (tag, attrs, inner = '') => `<${tag}${attrStr(attrs)}>${inner}</${tag}>`,
+    linear: (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0),
+  });
+  const SW = {
+    line: (c) => `<i style="width:18px;border-top:2px solid ${c}"></i>`,
+    dash: (c) => `<i style="width:18px;border-top:2px dashed ${c}"></i>`,
+    thick: (c) => `<i style="width:18px;border-top:3px solid ${c}"></i>`,
+    band: (c) => `<i style="width:12px;height:10px;background:${c};opacity:.35"></i>`,
+    dot: (c) => `<i style="width:9px;height:9px;border-radius:50%;background:${c}"></i>`,
+    ring: (c) => `<i style="width:9px;height:9px;border-radius:50%;border:2px solid ${c}"></i>`,
+  };
+  const safeColor = (c) => (/^(var\(--[a-z0-9-]+\)|#[0-9a-fA-F]{3,8})$/.test(String(c)) ? c : 'var(--muted)');
+  const chartW = new Map();
+  function renderCharts() {
+    for (const box of root.querySelectorAll('[data-chart]')) {
+      if (!has('chart')) { box.innerHTML = ''; continue; }
+      const W = Math.max(260, Math.round(box.clientWidth));
+      chartW.set(box, W);
+      const H = Number(box.dataset.height) || (W < 420 ? 250 : 290);
+      const [li, bj] = box.dataset.chart.split('-').map(Number);
+      const blk = S.layers[li].blocks[bj];
+      let out = MODEL.chart(svgKit(box.dataset.key, W, H), view());
+      if (typeof out === 'string') out = { svg: out };
+      out = out || { svg: '' };
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${Viz.esc(blk.title)}">${out.svg || ''}</svg>`;
+      const ids = new Set([...box.querySelectorAll('[data-focus]')].flatMap((el) => el.getAttribute('data-focus').split(/\s+/)));
+      const on = st.piece && ids.has(st.piece) ? st.piece : null;
+      for (const el of box.querySelectorAll('[data-focus]')) el.classList.toggle('dim', !!on && !el.getAttribute('data-focus').split(/\s+/).includes(on));
+      for (const el of box.querySelectorAll('[data-focus-label]')) el.classList.toggle('lit', !!on && el.getAttribute('data-focus-label').split(/\s+/).includes(on));
+      const leg = root.querySelector(`[data-legend="${box.dataset.chart}"]`);
+      if (leg) leg.innerHTML = (out.legend || []).map((x) => `<span>${(SW[x.kind] || SW.line)(safeColor(x.color))}${Viz.esc(x.label)}</span>`).join('');
+    }
+  }
+
+  function refresh() {
+    computeVars();
+    for (const el of root.querySelectorAll('[data-var]')) el.textContent = show(valOf(el.dataset.var));
+    for (const el of root.querySelectorAll('[data-when],[data-unless]')) el.hidden = !visibleByCond(el);
+    for (const b of root.querySelectorAll('[data-choice]')) b.setAttribute('aria-pressed', String(JSON.stringify(st[b.dataset.choice]) === b.dataset.value));
+    for (const c of root.querySelectorAll('[data-switch]')) c.checked = !!st[c.dataset.switch];
+    renderReadouts();
+    renderCharts();
+    renderPieces();
+    layout();
+  }
+
+  function selectPiece(id, el, force) {
+    let host = el ? hostOf(el) : null;
+    if (!host) {
+      const scope = (el && el.closest('.layer')) || root;
+      const src = scope.querySelector(`[data-note-host] [data-piece="${id}"]`) || root.querySelector(`[data-note-host] [data-piece="${id}"]`);
+      if (src) host = hostOf(src);
+    }
+    if (!force && st.piece === id && (host === noteHost || !host)) { st.piece = null; noteHost = null; }
+    else { st.piece = id; if (host) noteHost = host; else if (!noteHost) noteHost = null; }
+    refresh();
+  }
+
+  const GAP = 64;
+  const STACK = 7;
+  function layout() {
+    const e = E;
+    const reveal = easeOut(clamp((e - 0.12) / 0.88));
+    let y = 0;
+    layers.forEach((L, i) => {
+      const head = L.querySelector('.layer-head');
+      const body = L.querySelector('.layer-body');
+      const hh = head.offsetHeight;
+      const bh = shown[i] ? body.offsetHeight : 0;
+      const h = hh + bh * reveal;
+      L.style.top = `${Math.round(y)}px`;
+      L.style.height = `${Math.round(h)}px`;
+      L.style.zIndex = String(N - i);
+      L.style.visibility = e < 0.1 ? 'hidden' : '';
+      body.style.visibility = reveal > 0.02 && shown[i] ? '' : 'hidden';
+      L.classList.toggle('off', !shown[i]);
+      L.querySelector('[data-state]').textContent = shown[i] ? '' : asm.dataset.off;
+      L.inert = e < 0.15;
+      if (i < N - 1) {
+        const f = flows[i];
+        const fh = f ? f.offsetHeight : 0;
+        const gap = Math.max(GAP, fh + 20);
+        if (f) {
+          f.style.top = `${Math.round(y + h + (gap - fh) / 2)}px`;
+          f.style.opacity = String(clamp((e - 0.55) / 0.45));
+          f.style.visibility = e < 0.55 ? 'hidden' : '';
+        }
+        y += lerp(STACK, h + gap * clamp((e - 0.35) / 0.65), easeOut(clamp(e / 0.35)));
+      } else y += h;
+    });
+    const stackH = layers[0].querySelector('.layer-head').offsetHeight + STACK * (N - 1);
+    cover.style.minHeight = `${stackH}px`;
+    cover.style.opacity = String(1 - clamp(e / 0.2));
+    cover.style.visibility = e > 0.2 ? 'hidden' : '';
+    cover.inert = e > 0.2;
+    const ch = e > 0.2 ? 0 : cover.offsetHeight + 10;
+    asm.style.height = `${Math.round(Math.max(y, ch))}px`;
+    slider.value = String(Math.round(e * 100));
+    slider.setAttribute('aria-valuetext', e < 0.05 ? '조립(한 덩어리)' : e > 0.95 ? `분해(${N}층)` : '벌어지는 중');
+    toggleBtn.textContent = e > 0.5 ? toggleBtn.dataset.assemble : toggleBtn.dataset.disassemble;
+  }
+
+  let anim = 0;
+  function animateTo(target) {
+    cancelAnimationFrame(anim);
+    if (Viz.reduced()) { E = target; layout(); return; }
+    const from = E;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = clamp((now - t0) / 550);
+      E = lerp(from, target, easeOut(k));
+      layout();
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  // demo boxes: two parties, envelopes moving along two lanes, a ledger, a counter and an outcome line
+  const runs = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, Viz.reduced() ? 0 : ms));
+  const mark = (tone) => (tone ? `<span class="mk mk-${tone === 'ok' ? 'ok' : 'fail'}" aria-hidden="true"></span>` : '');
+  function demoReset(box, text) {
+    runs.set(box, (runs.get(box) || 0) + 1);
+    box.querySelector('[data-track]').innerHTML = '';
+    box.querySelector('[data-ledger]').innerHTML = '';
+    const c = box.querySelector('[data-count]');
+    if (c) { c.querySelector('.num').textContent = '0'; c.classList.remove('bad'); }
+    if (text != null) box.querySelector('[data-out]').innerHTML = mdv(text);
+  }
+  async function runDemo(box) {
+    const [li, bj] = box.dataset.demo.split('-').map(Number);
+    const D = S.layers[li].blocks[bj];
+    demoReset(box, null);
+    const run = runs.get(box);
+    const alive = () => runs.get(box) === run;
+    const steps = D.switch && st[D.switch.var] ? D.altSteps : D.steps;
+    const track = box.querySelector('[data-track]');
+    const ledger = box.querySelector('[data-ledger]');
+    const count = box.querySelector('[data-count]');
+    const out = box.querySelector('[data-out]');
+    out.textContent = '';
+    for (const s of steps) {
+      if (!alive()) return;
+      if (s.move) {
+        const env = document.createElement('span');
+        env.className = `env${s.move === 'left' ? ' lane-b' : ''}${s.tone ? ` ${s.tone}` : ''}${s.lost ? ' fail' : ''}`;
+        env.innerHTML = `${mark(s.lost ? 'fail' : s.tone)}${mdv(s.label)}`;
+        env.style.transition = 'none';
+        track.appendChild(env);
+        const far = Math.max(0, track.clientWidth - env.offsetWidth - 8);
+        const from = s.move === 'right' ? 0 : far;
+        const to = s.lost ? far * 0.45 : s.move === 'right' ? far : 0;
+        env.style.transform = `translateX(${from}px)`;
+        void env.offsetWidth;
+        env.style.transition = '';
+        env.style.opacity = '1';
+        await sleep(60);
+        if (!alive()) return;
+        env.style.transform = `translateX(${to}px)`;
+        await sleep(520);
+        if (!alive()) return;
+        if (s.lost || s.move === 'right') env.style.opacity = '0';
+      }
+      if (s.ledger) {
+        for (const r of ledger.querySelectorAll('.row')) r.classList.remove('flash');
+        const row = document.createElement('div');
+        row.className = 'row flash';
+        row.innerHTML = mdv(s.ledger);
+        ledger.appendChild(row);
+      }
+      if (s.flash) for (const r of ledger.querySelectorAll('.row')) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+      if (count && s.count != null) {
+        count.querySelector('.num').textContent = String(s.count);
+        const lim = D.counter.warnAbove;
+        count.classList.toggle('bad', lim != null && s.count > lim);
+      }
+      if (s.say) out.innerHTML = s.sayTone ? `<span class="say">${mark(s.sayTone)}${mdv(s.say)}</span>` : mdv(s.say);
+      await sleep(s.pause != null ? s.pause : 320);
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const t = e.target;
+    const piece = t.closest('[data-piece]');
+    if (piece && root.contains(piece) && !piece.closest('svg')) {
+      selectPiece(piece.dataset.piece, piece, false);
+      const act = piece.dataset.action;
+      if (act === 'demo') { const d = piece.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); }
+      return;
+    }
+    const act = t.closest('[data-action="demo"]');
+    if (act) { const d = act.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); return; }
+    const row = t.closest('[data-row-piece]');
+    if (row) { selectPiece(row.dataset.rowPiece, row, true); return; }
+    const ch = t.closest('[data-choice]');
+    if (ch) { st[ch.dataset.choice] = JSON.parse(ch.dataset.value); refresh(); return; }
+    const set = t.closest('[data-set]');
+    if (set) {
+      for (const pair of set.getAttribute('data-set').split(/[;,]\s*/)) {
+        const i = pair.indexOf('=');
+        if (i < 1) continue;
+        const raw = pair.slice(i + 1);
+        st[pair.slice(0, i)] = raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
+      }
+      refresh();
+      return;
+    }
+    const a = t.closest('[data-act]');
+    if (a && has('act')) { Object.assign(st, MODEL.act(a.dataset.act, view()) || {}); refresh(); return; }
+    const play = t.closest('[data-play]');
+    if (play) runDemo(play.closest('[data-demo]'));
+  });
+  root.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[role="button"][data-piece]')) { e.preventDefault(); t.click(); }
+  });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches('[data-show]')) { shown[Number(t.dataset.show)] = t.checked; layout(); return; }
+    if (t.matches('[data-switch]')) {
+      const box = t.closest('[data-demo]');
+      const [li, bj] = box.dataset.demo.split('-').map(Number);
+      const D = S.layers[li].blocks[bj];
+      st[t.dataset.switch] = t.checked;
+      demoReset(box, t.checked ? D.switch.onText || D.idle : D.switch.offText || D.idle);
+      refresh();
+    }
+  });
+  root.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest('.chart [data-tip]');
+    if (el) Viz.chartTip.show(Viz.esc(el.getAttribute('data-tip')).replace(/\n/g, '<br>'), e.clientX, e.clientY);
+    else Viz.chartTip.hide();
+  });
+  root.addEventListener('pointerleave', () => Viz.chartTip.hide());
+  slider.addEventListener('input', () => { cancelAnimationFrame(anim); E = Number(slider.value) / 100; layout(); });
+  toggleBtn.addEventListener('click', () => animateTo(E > 0.5 ? 0 : 1));
+
+  function openHash() {
+    const n = Viz.sceneFromHash();
+    if (!n || n === 1) return;
+    const el = $(`scene-${n}`);
+    if (!el) return;
+    if (el.closest('.layer') || el.classList.contains('layer')) { cancelAnimationFrame(anim); E = 1; }
+    if (el.dataset.piece) selectPiece(el.dataset.piece, el, true);
+    else refresh();
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+  }
+  window.addEventListener('hashchange', openHash);
+
+  refresh();
+  openHash();
+  let pending = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      let redraw = false;
+      for (const box of root.querySelectorAll('[data-chart]')) if (chartW.get(box) !== Math.max(260, Math.round(box.clientWidth))) redraw = true;
+      if (redraw) { renderCharts(); renderPieces(); }
+      layout();
+    });
+  });
+  for (const L of layers) { ro.observe(L.querySelector('.layer-head')); ro.observe(L.querySelector('.layer-body')); }
+  for (const f of flows) if (f) ro.observe(f);
+  ro.observe(cover);
+  ro.observe(asm);
+
+  Viz.addChecks(() => {
+    const rows = [];
+    const seen = new Set();
+    for (const el of root.querySelectorAll('[data-var]')) {
+      const n = el.dataset.var;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      rows.push({ name: `그린 값 {{${n}}}`, want: show(valOf(n)), got: el.textContent });
+    }
+    rows.push({ name: '그린 층 수', want: S.layers.length, got: layers.length });
+    return rows;
+  });
+})();
+</script>
+</body>
+</html>

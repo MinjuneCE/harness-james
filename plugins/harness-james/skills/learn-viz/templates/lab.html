@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--@@TITLE@@--></title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@COMMON_CSS@@*/
+/* lab: question line, then a bench (knob panel left and sticky on wide screens; apparatus, metric cards and charts right), then try-it tasks */
+.lab-question { display: grid; gap: 6px; }
+.lab-qlabel { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.lab-q { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.lab-bench { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lab-panel { position: sticky; top: 12px; display: grid; gap: 14px; }
+.lab-panel .panel-title { margin-bottom: 0; }
+.lab-main { display: grid; gap: 18px; min-width: 0; }
+.lab-group { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.lab-group > legend { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.lab-sep { height: 1px; background: var(--border); }
+.lab-knobs { display: grid; gap: 12px; min-width: 0; }
+.lab-knob { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; min-width: 0; }
+.lab-knob > label, .lab-klabel { font-size: 14px; }
+.lab-knob > output { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-knob input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; height: 24px; }
+.lab-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+.lab-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.lab-choice .seg { justify-self: start; }
+.lab-field { display: grid; gap: 4px; min-width: 0; }
+.lab-field > label { font-size: 14px; }
+.lab-field select { width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.lab-presets { display: grid; gap: 6px; }
+.lab-preset { justify-content: flex-start; text-align: left; font-size: 14px; line-height: 1.3; }
+.lab-canvas { display: block; width: 100%; height: 250px; border-radius: 8px; background: var(--sunk); }
+.lab-app-legend { margin-top: 8px; }
+.lab-app-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-mk-idle { border-radius: 50%; border: 1.5px solid var(--muted); }
+.lab-transport { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 12px; }
+.lab-scrub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
+.lab-scrub input { width: 100%; accent-color: var(--accent); margin: 0; }
+.lab-scrub output { font-size: 13px; color: var(--muted); min-width: 4.5em; text-align: right; }
+.lab-app .keys { margin-top: 8px; }
+.lab-app > .hint { margin-top: 4px; }
+.lab-results { display: grid; gap: 18px; min-width: 0; }
+.lab-metrics { display: grid; grid-template-columns: repeat(var(--lab-mcols, 4), minmax(0, 1fr)); gap: 10px; }
+.lab-metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.lab-mlabel { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.lab-mval { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lab-mval small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.lab-mprev { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lab-mprev b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.lab-mprev span { white-space: nowrap; }
+.lab-mprev .lab-good { color: var(--ok); font-weight: 600; }
+.lab-mprev .lab-bad { color: var(--fail); font-weight: 600; }
+.lab-mnote { font-size: 12px; color: var(--muted); }
+.lab-ctools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lab-chart { position: relative; width: 100%; min-height: 200px; }
+.lab-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lab-chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.lab-chart .lab-vlabel { fill: var(--text); font-weight: 600; }
+.lab-lg-line { display: inline-block; width: 22px; height: 0; border-top: 2px dashed var(--muted); }
+.lab-lg-cap { display: inline-block; width: 22px; height: 0; border-top: 2px dotted var(--muted); }
+.lab-lg-band { display: inline-block; width: 14px; height: 12px; background: var(--band-alert); border-left: 2px solid var(--fail); }
+.lab-lg-hatch { background-image: repeating-linear-gradient(45deg, var(--giveup) 0 2px, transparent 2px 5px); }
+.lab-table { margin-top: 10px; font-size: 13px; }
+.lab-table summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.lab-tscroll { overflow-x: auto; margin-top: 8px; }
+.lab-tscroll table { border-collapse: collapse; width: 100%; }
+.lab-tscroll th, .lab-tscroll td { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: right; white-space: nowrap; }
+.lab-tscroll th:first-child, .lab-tscroll td:first-child { text-align: left; }
+.lab-tasks-wrap { display: grid; gap: 4px; }
+.lab-tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.lab-task { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; align-content: start; }
+.lab-tno { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.lab-tbody { display: grid; gap: 6px; }
+.lab-tbody p { font-size: 14px; }
+.lab-task > .btn { justify-self: start; }
+.lab-tmsg:empty { display: none; }
+.lab-ans summary { cursor: pointer; color: var(--accent); font-size: 14px; width: fit-content; }
+.lab-ans p { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 14px; }
+.lab-v { font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) {
+  .lab-bench { grid-template-columns: minmax(0, 1fr); }
+  .lab-panel { position: static; }
+  .lab-mval { font-size: 22px; }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  .lab-knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+}
+@media (max-width: 600px) {
+  .lab-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-metrics.lab-odd > .lab-metric:last-child { grid-column: 1 / -1; }
+  .lab-transport { grid-template-columns: auto auto minmax(0, 1fr); }
+  .lab-transport .lab-scrub { grid-column: 1 / -1; order: 5; }
+  .lab-q { font-size: 18px; }
+  .lab-canvas { height: 220px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<!--@@FRAME_TOP@@-->
+<main id="viz-stage" class="stage">
+<!--@@STAGE@@-->
+</main>
+<!--@@FRAME_BOTTOM@@-->
+</div>
+<script type="application/json" id="viz-data">/*@@DATA@@*/</script>
+<script type="application/json" id="viz-scenes">/*@@SCENES@@*/</script>
+<script>
+/*@@MODEL@@*/
+</script>
+<script>
+/*@@COMMON_JS@@*/
+/* lab engine: knobs → MODEL.analyze(values) → metric cards, charts and the apparatus (MODEL.draw at time t). No autoplay. */
+(() => {
+  'use strict';
+  const S = DATA.stage;
+  const $ = (id) => document.getElementById(id);
+  if (!MODEL || typeof MODEL.analyze !== 'function') throw new Error('lab: model.js에 MODEL.analyze(values)가 없어요');
+  if (S.apparatus && typeof MODEL.draw !== 'function') throw new Error('lab: stage.apparatus가 있으면 MODEL.draw(g, result, t, h)가 있어야 해요');
+
+  const KNOBS = S.knobs;
+  const KN = new Map(KNOBS.map((k) => [k.id, k]));
+  const kindOf = (k) => k.kind || 'range';
+  const PRESETS = S.presets ? S.presets.items : [];
+  const SCNS = S.scenarios ? S.scenarios.items : [];
+  const METRICS = S.metrics;
+  const CHARTS = S.charts;
+  const APP = S.apparatus || null;
+  const CUSTOM = '직접 맞춘 값';
+  const near = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
+  const fmtN = (x, d) => (x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const autoDec = (x) => (Number.isInteger(x) ? 0 : 1);
+  const esc = Viz.esc;
+  const knobText = (k, v) => (kindOf(k) === 'choice' ? ((k.options.find((o) => o.value === v) || {}).label ?? String(v)) : `${k.prefix || ''}${fmtN(v, k.decimals ?? 0)}${k.unit || ''}`);
+
+  function applyPick(v, p) {
+    const out = { ...v };
+    if (!p) return out;
+    if (p.scenario) Object.assign(out, SCNS.find((x) => x.id === p.scenario).values);
+    if (p.preset) Object.assign(out, PRESETS.find((x) => x.id === p.preset).values);
+    if (p.values) Object.assign(out, p.values);
+    return out;
+  }
+  const baseValues = () => applyPick(Object.fromEntries(KNOBS.map((k) => [k.id, k.value])), S.start);
+  const matches = (it, v) => Object.entries(it.values).every(([k, x]) => near(v[k], x));
+  const analyze = (v) => {
+    const r = MODEL.analyze({ ...v });
+    if (!r || typeof r !== 'object' || !r.metrics || !r.charts) throw new Error('lab: MODEL.analyze()는 {metrics, charts, …}를 돌려줘야 해요');
+    r.__v = { ...v };
+    return r;
+  };
+
+  const state = {
+    v: baseValues(), cur: null, prev: null, anchor: null, editing: false,
+    T: 0, playing: false, speed: APP ? (APP.speed ?? (APP.speeds || [1])[(APP.speeds || [1]).length - 1]) : 1,
+    views: Object.fromEntries(CHARTS.filter((c) => c.views).map((c) => [c.id, c.views[c.views.length - 1].upTo])),
+  };
+  const info = (r, v) => {
+    const p = PRESETS.find((x) => matches(x, v));
+    const s = SCNS.find((x) => matches(x, v));
+    return { series: r.series ?? (p && p.series) ?? 1, label: (p && p.label) || r.label || CUSTOM, scn: s ? s.label : CUSTOM, preset: p, scenario: s };
+  };
+  const duration = () => (state.cur && Number(state.cur.duration)) || 0;
+
+  // ---------- controls ----------
+  function syncControls() {
+    for (const k of KNOBS) {
+      const v = state.v[k.id];
+      if (kindOf(k) === 'choice') {
+        for (const r of document.querySelectorAll(`input[name="lab-k-${k.id}"]`)) r.checked = String(v) === r.value;
+      } else {
+        const input = $(`lab-k-${k.id}`);
+        if (Number(input.value) !== v) input.value = v;
+        $(`lab-o-${k.id}`).textContent = knobText(k, v);
+      }
+    }
+    const p = PRESETS.find((x) => matches(x, state.v));
+    for (const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(!!p && b.dataset.preset === p.id));
+    const sel = $('lab-scenario');
+    if (sel) {
+      const s = SCNS.find((x) => matches(x, state.v));
+      sel.value = s ? s.id : '';
+      $('lab-scn-note').textContent = s && s.note ? s.note : '';
+    }
+  }
+  let editRaf = 0;
+  function onEdit() {
+    if (!state.editing) { state.editing = true; state.prev = state.anchor; }
+    syncControls();
+    if (!editRaf) editRaf = requestAnimationFrame(() => { editRaf = 0; recompute(); });
+  }
+  function commit() {
+    if (!state.editing) state.prev = state.anchor;
+    state.editing = false;
+    cancelAnimationFrame(editRaf);
+    editRaf = 0;
+    syncControls();
+    recompute();
+    state.anchor = state.cur;
+  }
+  function recompute() {
+    state.cur = analyze(state.v);
+    if (!state.playing) state.T = duration();
+    renderAll();
+  }
+  function bindControls() {
+    for (const k of KNOBS) {
+      if (kindOf(k) === 'choice') {
+        for (const r of document.querySelectorAll(`input[name="lab-k-${k.id}"]`)) {
+          r.addEventListener('change', () => { const o = k.options.find((x) => String(x.value) === r.value); state.v[k.id] = o.value; commit(); });
+        }
+      } else {
+        const input = $(`lab-k-${k.id}`);
+        input.addEventListener('input', () => { state.v[k.id] = Number(input.value); onEdit(); });
+        input.addEventListener('change', () => { state.v[k.id] = Number(input.value); commit(); });
+      }
+    }
+    for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { state.v = applyPick(state.v, { preset: b.dataset.preset }); commit(); });
+    const sel = $('lab-scenario');
+    if (sel) sel.addEventListener('change', () => { if (sel.value) { state.v = applyPick(state.v, { scenario: sel.value }); commit(); } });
+  }
+
+  // ---------- metric cards ----------
+  function renderMetrics() {
+    const c = state.cur.metrics;
+    const p = state.prev ? state.prev.metrics : null;
+    const notes = state.cur.notes || {};
+    for (const m of METRICS) {
+      const card = document.querySelector(`[data-metric="${m.key}"]`);
+      const d = m.decimals ?? 0;
+      const val = c[m.key];
+      card.querySelector('.lab-mnum').textContent = fmtN(val, d);
+      let prev = '손잡이를 바꾸면 방금 전과 비교해요.';
+      if (p) {
+        const pv = p[m.key];
+        if (fmtN(pv, d) === fmtN(val, d)) prev = '방금 전과 같아요.';
+        else if (pv == null || val == null) prev = `방금 전 <b>${esc(fmtN(pv, d))}</b>`;
+        else {
+          const diff = val - pv;
+          const up = diff > 0;
+          let word = '';
+          if (m.better) {
+            const good = (m.better === 'up') === up;
+            word = ` <span class="${good ? 'lab-good' : 'lab-bad'}">${good ? '나아짐' : '나빠짐'}</span>`;
+          }
+          prev = `방금 전 ${esc(fmtN(pv, d))} → <b>${up ? '▲' : '▼'}${esc(fmtN(Math.abs(diff), d))}</b>${word}`;
+        }
+      }
+      card.querySelector('.lab-mprev').innerHTML = prev;
+      card.querySelector('.lab-mnote').textContent = notes[m.key] || '';
+    }
+  }
+
+  // ---------- charts ----------
+  function niceStep(x) {
+    const p = Math.pow(10, Math.floor(Math.log10(x)));
+    for (const k of [1, 2, 5, 10]) if (k * p >= x) return k * p;
+    return 10 * p;
+  }
+  function niceMax(x) { const v = Math.max(x, 4); const st = niceStep(v / 4); return Math.ceil(v / st) * st; }
+  function yTicks(max) { const st = niceStep(max / 4); const out = []; for (let v = 0; v <= max + 1e-9; v += st) out.push(Math.round(v * 1000) / 1000); return out; }
+  const topBar = (x, y, w, h, r) => `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  const widths = {};
+
+  function grid(W, m, ymax, ys) {
+    let out = '';
+    for (const t of yTicks(ymax)) {
+      out += `<line x1="${m.l}" x2="${W - m.r}" y1="${ys(t)}" y2="${ys(t)}" style="stroke:var(--grid)"></line>`;
+      out += `<text x="${m.l - 6}" y="${ys(t) + 4}" text-anchor="end">${esc(fmtN(t, autoDec(t)))}</text>`;
+    }
+    return out;
+  }
+
+  function timeChart(c, box) {
+    const cur = state.cur.charts[c.id];
+    const prv = state.prev ? state.prev.charts[c.id] : null;
+    const meta = info(state.cur, state.v);
+    const W = Math.max(260, box.clientWidth);
+    const H = W < 500 ? 210 : 250;
+    const m = { l: 40, r: 10, t: 14, b: 30 };
+    const dt = cur.dt || 1;
+    const n = Math.min(cur.values.length, state.views[c.id] || cur.values.length);
+    const vals = cur.values.slice(0, n);
+    const pv = prv ? prv.values.slice(0, n) : [];
+    const ymax = niceMax(Math.max(cur.cap || 0, ...vals, ...pv) * 1.05);
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const bw = iw / n;
+    const xs = (i) => m.l + i * bw;
+    const xt = (t) => m.l + (t / dt) * bw;
+    const ys = (v) => m.t + ih - (v / ymax) * ih;
+    const dur = duration();
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(c.title)}">`;
+    for (const b of cur.bands || []) {
+      const x0 = Math.max(m.l, xt(b.from));
+      const x1 = Math.min(W - m.r, xt(b.to));
+      if (x1 <= x0) continue;
+      s += `<rect x="${x0}" y="${m.t}" width="${x1 - x0}" height="${ih}" style="fill:var(--band-alert)"></rect>`;
+      if (b.label) s += `<text x="${x0 + 4}" y="${m.t + 12}">${esc(b.label)}</text>`;
+    }
+    s += grid(W, m, ymax, ys);
+    const gap = bw > 6 ? 2 : bw > 3 ? 1 : 0;
+    for (let i = 0; i < n; i += 1) {
+      const v = vals[i];
+      if (!v) continue;
+      const x = xs(i) + gap / 2;
+      const w = Math.max(1, bw - gap);
+      const y = ys(v);
+      const h = m.t + ih - y;
+      const future = state.T < dur && i * dt >= state.T - 1e-9;
+      s += `<path d="${topBar(x, y, w, h, Math.min(4, w / 2, h))}" style="fill:var(--s${meta.series})" opacity="${future ? 0.18 : 1}"></path>`;
+    }
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" style="stroke:var(--muted)"></line>`;
+    if (cur.cap != null) {
+      const cy = ys(cur.cap);
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${cy}" y2="${cy}" style="stroke:var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"></line>`;
+      if (cur.capLabel) s += `<text x="${W - m.r}" y="${cy - 5}" text-anchor="end">${esc(cur.capLabel)}</text>`;
+    }
+    if (prv) {
+      let d = '';
+      for (let i = 0; i < n; i += 1) {
+        const y = ys(pv[i] || 0);
+        d += i === 0 ? `M${xs(0)},${y}` : `V${y}`;
+        d += `H${xs(i + 1)}`;
+      }
+      s += `<path d="${d}" fill="none" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" opacity=".85"></path>`;
+    }
+    let step = 1;
+    for (const k of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) { step = k; if ((k / dt) * bw >= 30) break; }
+    for (let t = 0; t <= n * dt + 1e-9; t += step) s += `<text x="${xt(t)}" y="${H - 12}" text-anchor="middle">${esc(fmtN(t, autoDec(t)))}</text>`;
+    if (c.xLabel) s += `<text x="${W - m.r}" y="${H - 1}" text-anchor="end">${esc(c.xLabel)}</text>`;
+    if (state.T < dur && state.T <= n * dt) s += `<line x1="${xt(state.T)}" x2="${xt(state.T)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--text)" stroke-width="1.5"></line>`;
+    s += `<line class="lab-cross" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--text)" stroke-width="1" opacity="0"></line>`;
+    s += `<rect class="lab-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"></rect></svg>`;
+    box.innerHTML = s;
+    const svg = box.querySelector('svg');
+    const cross = box.querySelector('.lab-cross');
+    const hit = box.querySelector('.lab-hit');
+    hit.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (W / r.width);
+      const i = Math.max(0, Math.min(n - 1, Math.floor((x - m.l) / bw)));
+      cross.setAttribute('x1', xs(i) + bw / 2);
+      cross.setAttribute('x2', xs(i) + bw / 2);
+      cross.setAttribute('opacity', '.5');
+      let html = `<b>${esc(fmtN(i * dt, autoDec(i * dt)))}–${esc(fmtN((i + 1) * dt, autoDec((i + 1) * dt)))}${esc(c.xLabel || '')}</b><br>${esc(meta.label)} ${esc(fmtN(cur.values[i], autoDec(cur.values[i] || 0)))}${esc(c.unit || '')}`;
+      for (const ex of cur.extra || []) html += `<br>${ex.mark ? `<span class="mk mk-${esc(ex.mark)}"></span> ` : ''}${esc(ex.label)} ${esc(fmtN(ex.values[i], autoDec(ex.values[i] || 0)))}`;
+      if (prv) html += `<br>방금 전 ${esc(fmtN(prv.values[i], autoDec(prv.values[i] || 0)))}`;
+      Viz.chartTip.show(html, e.clientX, e.clientY);
+    });
+    hit.addEventListener('pointerleave', () => { cross.setAttribute('opacity', '0'); Viz.chartTip.hide(); });
+
+    let lg = `<span><i class="sw" style="background:var(--s${meta.series})"></i>${esc(meta.label)}</span>`;
+    if (prv) {
+      const pm = info(state.prev, state.prev.__v);
+      lg += `<span><i class="lab-lg-line"></i>방금 전 · ${esc(pm.label)}${pm.scn !== meta.scn ? ` · ${esc(pm.scn)}` : ''}</span>`;
+    }
+    if (cur.cap != null) lg += `<span><i class="lab-lg-cap"></i>${esc(cur.capName || cur.capLabel || '한계')}</span>`;
+    for (const b of cur.bands || []) if (b.name || b.label) lg += `<span><i class="lab-lg-band"></i>${esc(b.name || b.label)}</span>`;
+    $(`lab-legend-${c.id}`).innerHTML = lg;
+
+    const tb = $(`lab-table-${c.id}`);
+    if (tb && c.table) {
+      const rows = Math.min(c.table.rows || 25, cur.values.length);
+      let t = `<table><thead><tr><th>${esc(c.xLabel || '')}</th><th>${esc(meta.label)}</th>${(cur.extra || []).map((ex) => `<th>${esc(ex.label)}</th>`).join('')}${prv ? '<th>방금 전</th>' : ''}</tr></thead><tbody>`;
+      for (let i = 0; i < rows; i += 1) {
+        t += `<tr><td>${esc(fmtN(i * dt, autoDec(i * dt)))}–${esc(fmtN((i + 1) * dt, autoDec((i + 1) * dt)))}</td><td>${esc(fmtN(cur.values[i], autoDec(cur.values[i] || 0)))}</td>`;
+        t += (cur.extra || []).map((ex) => `<td>${esc(fmtN(ex.values[i], autoDec(ex.values[i] || 0)))}</td>`).join('');
+        t += prv ? `<td>${esc(fmtN(prv.values[i], autoDec(prv.values[i] || 0)))}</td>` : '';
+        t += '</tr>';
+      }
+      tb.innerHTML = `${t}</tbody></table>`;
+    }
+  }
+
+  function barsChart(c, box) {
+    const cur = state.cur.charts[c.id];
+    const prv = state.prev ? state.prev.charts[c.id] : null;
+    const meta = info(state.cur, state.v);
+    const W = Math.max(260, box.clientWidth);
+    const H = W < 500 ? 200 : 220;
+    const m = { l: 40, r: 10, t: 18, b: 34 };
+    const cats = cur.cats;
+    const pvOf = (k) => (prv ? (prv.cats.find((x) => x.label === k.label) || {}).value : undefined);
+    const ymax = niceMax(Math.max(1, ...cats.map((k) => Math.max(k.value || 0, pvOf(k) || 0))) * 1.12);
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const bw = iw / cats.length;
+    const ys = (v) => m.t + ih - (v / ymax) * ih;
+    const small = bw < 44;
+    const hid = `lab-hatch-${c.id}`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(c.title)}">`;
+    s += `<defs><pattern id="${hid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--giveup)" opacity=".35"></rect><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--giveup)" stroke-width="3"></line></pattern></defs>`;
+    s += grid(W, m, ymax, ys);
+    cats.forEach((k, i) => {
+      const x0 = m.l + i * bw;
+      const pad = Math.max(3, bw * 0.18);
+      const x = x0 + pad;
+      const w = bw - pad * 2;
+      const fill = k.kind === 'giveup' ? `url(#${hid})` : k.kind === 'muted' ? 'var(--border)' : `var(--s${meta.series})`;
+      const v = k.value || 0;
+      if (v > 0) {
+        const y = ys(v);
+        s += `<path d="${topBar(x, y, w, m.t + ih - y, Math.min(4, w / 2, m.t + ih - y))}" style="fill:${fill}"></path>`;
+        s += `<text class="lab-vlabel" x="${x0 + bw / 2}" y="${y - 5}" text-anchor="middle">${esc(fmtN(v, autoDec(v)))}</text>`;
+      }
+      const pv = pvOf(k);
+      if (pv != null && pv > 0) s += `<line x1="${x - 2}" x2="${x + w + 2}" y1="${ys(pv)}" y2="${ys(pv)}" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="4 3"></line>`;
+      const lab = small && k.short ? k.short : k.label;
+      s += `<text x="${x0 + bw / 2}" y="${H - 18}" text-anchor="middle"${small ? ' style="font-size:10px"' : ''}>${esc(lab)}</text>`;
+      s += `<rect class="lab-dhit" data-i="${i}" x="${x0}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"></rect>`;
+    });
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" style="stroke:var(--muted)"></line>`;
+    if (c.xLabel) s += `<text x="${m.l}" y="${H - 2}">${esc(c.xLabel)}</text>`;
+    s += '</svg>';
+    box.innerHTML = s;
+    for (const r of box.querySelectorAll('.lab-dhit')) {
+      r.addEventListener('pointermove', (e) => {
+        const k = cats[Number(r.dataset.i)];
+        const pv = pvOf(k);
+        Viz.chartTip.show(`${esc(k.tip || k.label)}<br><b>${esc(fmtN(k.value, autoDec(k.value || 0)))}${esc(c.unit || '')}</b>${pv != null ? ` · 방금 전 ${esc(fmtN(pv, autoDec(pv)))}${esc(c.unit || '')}` : ''}`, e.clientX, e.clientY);
+      });
+      r.addEventListener('pointerleave', () => Viz.chartTip.hide());
+    }
+    let lg = `<span><i class="sw" style="background:var(--s${meta.series})"></i>${esc(meta.label)}</span>`;
+    for (const k of cats) if (k.kind === 'giveup') lg += `<span><i class="sw lab-lg-hatch"></i>${esc(k.label)}</span>`;
+    if (prv) lg += '<span><i class="lab-lg-line"></i>방금 전</span>';
+    $(`lab-legend-${c.id}`).innerHTML = lg;
+  }
+
+  function renderCharts(onlyTime) {
+    for (const c of CHARTS) {
+      if (onlyTime && c.kind !== 'time') continue;
+      const box = $(`lab-chart-${c.id}`);
+      if (!state.cur.charts[c.id]) throw new Error(`lab: MODEL.analyze()의 charts에 "${c.id}"가 없어요`);
+      if (c.kind === 'time') timeChart(c, box);
+      else barsChart(c, box);
+      widths[c.id] = box.clientWidth;
+    }
+  }
+
+  // ---------- apparatus ----------
+  const canvas = $('lab-canvas');
+  const g = canvas ? canvas.getContext('2d') : null;
+  const COLOR_NAMES = ['bg', 'surface', 'sunk', 'text', 'muted', 'border', 'accent', 'ok', 'fail', 'giveup', 'band-alert', 's1', 's2', 's3', 's4', 's5', 's6'];
+  const colors = {};
+  let fontFamily = 'sans-serif';
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of COLOR_NAMES) colors[k] = cs.getPropertyValue(`--${k}`).trim();
+    fontFamily = getComputedStyle(document.body).fontFamily;
+  }
+  function helpers(w, h, t) {
+    const meta = info(state.cur, state.v);
+    const color = (name) => {
+      const k = String(name).replace(/^--/, '');
+      if (k === 'series') return colors[`s${meta.series}`];
+      return colors[k] || k;
+    };
+    const font = (size = 12, weight = 400) => { g.font = `${weight} ${size}px ${fontFamily}`; };
+    const dur = duration();
+    return {
+      w, h, t, duration: dur, done: t >= dur, reduced: Viz.reduced(), series: meta.series, color, font,
+      text(str, x, y, o = {}) {
+        font(o.size || 12, o.weight || 400);
+        g.fillStyle = color(o.color || 'text');
+        g.textAlign = o.align || 'left';
+        g.textBaseline = o.baseline || 'alphabetic';
+        g.fillText(String(str), x, y);
+      },
+      dot(x, y, r, c, o = {}) {
+        g.globalAlpha = o.alpha ?? 1;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        if (o.hollow) { g.strokeStyle = color(c); g.lineWidth = o.width || 1; g.stroke(); } else { g.fillStyle = color(c); g.fill(); }
+        g.globalAlpha = 1;
+      },
+      cross(x, y, r, c, o = {}) {
+        g.globalAlpha = o.alpha ?? 1;
+        g.strokeStyle = color(c);
+        g.lineWidth = o.width || Math.max(1, r * 0.5);
+        g.beginPath();
+        g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);
+        g.stroke();
+        g.globalAlpha = 1;
+      },
+      box(x, y, bw, bh, r = 6, o = {}) {
+        g.beginPath();
+        g.moveTo(x + r, y); g.arcTo(x + bw, y, x + bw, y + bh, r); g.arcTo(x + bw, y + bh, x, y + bh, r); g.arcTo(x, y + bh, x, y, r); g.arcTo(x, y, x + bw, y, r);
+        g.closePath();
+        g.globalAlpha = o.alpha ?? 1;
+        if (o.fill) { g.fillStyle = color(o.fill); g.fill(); }
+        if (o.stroke) { g.strokeStyle = color(o.stroke); g.lineWidth = o.width || 1; g.stroke(); }
+        g.globalAlpha = 1;
+      },
+      line(x1, y1, x2, y2, o = {}) {
+        g.strokeStyle = color(o.color || 'muted');
+        g.lineWidth = o.width || 1;
+        g.setLineDash(o.dash || []);
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+        g.setLineDash([]);
+      },
+      ease(p) { const x = Math.max(0, Math.min(1, p)); return 1 - Math.pow(1 - x, 3); },
+      lowerBound(arr, v, key = 't') {
+        let lo = 0;
+        let hi = arr.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid][key] < v) lo = mid + 1; else hi = mid; }
+        return lo;
+      },
+    };
+  }
+  function drawApparatus() {
+    if (!APP || !g) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.save();
+    MODEL.draw(g, state.cur, state.T, helpers(w, h, state.T));
+    g.restore();
+    const items = typeof MODEL.legend === 'function' ? MODEL.legend(state.cur, state.T) || [] : [];
+    $('lab-app-legend').innerHTML = items.map((it) => {
+      const mk = it.mark === 'idle' ? 'mk lab-mk-idle' : it.mark === 'series' ? 'sw' : it.mark ? `mk mk-${esc(it.mark)}` : '';
+      const st = it.mark === 'series' ? ` style="background:var(--s${info(state.cur, state.v).series})"` : '';
+      return `<span>${mk ? `<i class="${mk}"${st} aria-hidden="true"></i>` : ''}${esc(it.label)}${it.value != null ? ` <b>${esc(fmtN(it.value, autoDec(it.value)))}</b>` : ''}</span>`;
+    }).join('');
+  }
+  function syncTime() {
+    if (!APP) return;
+    const dur = duration();
+    const tm = $('lab-time');
+    tm.max = String(dur);
+    tm.value = String(state.T);
+    $('lab-time-out').textContent = `${fmtN(state.T, 1)}${APP.unit}`;
+    const play = $('lab-play');
+    play.textContent = state.playing ? '❚❚ 멈춤' : state.T >= dur ? '▶ 실행' : '▶ 이어서';
+    play.setAttribute('aria-pressed', String(state.playing));
+    const meta = info(state.cur, state.v);
+    $('lab-app-sub').textContent = SCNS.length ? `${meta.label} · ${meta.scn}` : meta.label;
+  }
+  function setT(t) {
+    state.T = Math.max(0, Math.min(duration(), t));
+    drawApparatus();
+    renderCharts(true);
+    syncTime();
+  }
+  let lastTs = 0;
+  let playRaf = 0;
+  function play() {
+    const dur = duration();
+    if (!dur) return;
+    if (Viz.reduced()) { state.playing = false; setT(dur); return; }
+    if (state.T >= dur) state.T = 0;
+    state.playing = true;
+    lastTs = 0;
+    cancelAnimationFrame(playRaf);
+    const tick = (ts) => {
+      if (!state.playing) return;
+      if (lastTs) state.T = Math.min(dur, state.T + ((ts - lastTs) / 1000) * state.speed);
+      lastTs = ts;
+      if (state.T >= dur) state.playing = false;
+      drawApparatus();
+      renderCharts(true);
+      syncTime();
+      if (state.playing) playRaf = requestAnimationFrame(tick);
+    };
+    playRaf = requestAnimationFrame(tick);
+    syncTime();
+  }
+  function pause() { state.playing = false; cancelAnimationFrame(playRaf); syncTime(); drawApparatus(); }
+  function toggle() { if (state.playing) pause(); else play(); }
+  function bindTransport() {
+    if (!APP) return;
+    const keyStep = APP.keyStep ?? 1;
+    $('lab-play').addEventListener('click', toggle);
+    $('lab-restart').addEventListener('click', () => { pause(); setT(0); });
+    $('lab-time').addEventListener('input', () => { pause(); setT(Number($('lab-time').value)); });
+    for (const r of document.querySelectorAll('input[name="lab-speed"]')) r.addEventListener('change', () => { state.speed = Number(r.value); });
+    const sec = canvas.closest('section');
+    sec.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
+      if (e.key === ' ' || e.code === 'Space') {
+        if (t.tagName === 'BUTTON') return;
+        e.preventDefault();
+        toggle();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        pause();
+        setT(Math.round(state.T / keyStep) * keyStep + (e.key === 'ArrowRight' ? keyStep : -keyStep));
+      }
+    });
+  }
+
+  function renderAll() {
+    renderMetrics();
+    renderCharts(false);
+    drawApparatus();
+    syncTime();
+  }
+
+  // ---------- tasks ----------
+  const PH_RE = /^\{(from\.)?([A-Za-z_][\w]*)(?::(\d))?\}$/;
+  const missing = [];
+  function taskStates(t) {
+    const base = baseValues();
+    const from = t.from ? applyPick(base, t.from) : null;
+    return { from, set: applyPick(from || base, t.set) };
+  }
+  function fillAnswers() {
+    S.tasks.items.forEach((t, i) => {
+      const st = taskStates(t);
+      const rs = { from: st.from ? analyze(st.from) : null, set: analyze(st.set) };
+      for (const el of document.querySelectorAll(`[data-task="${i}"] .lab-v`)) {
+        const m = PH_RE.exec(el.dataset.ph || '');
+        const r = m && (m[1] ? rs.from : rs.set);
+        const v = r && r.metrics ? r.metrics[m[2]] : undefined;
+        if (v === undefined) { missing.push(`과제 ${i + 1} ${el.dataset.ph}`); el.textContent = '?'; continue; }
+        const def = METRICS.find((x) => x.key === m[2]);
+        const d = m[3] != null ? Number(m[3]) : def && def.decimals != null ? def.decimals : autoDec(v);
+        el.textContent = fmtN(v, d);
+      }
+    });
+  }
+  function bindTasks() {
+    for (const b of document.querySelectorAll('[data-task-set]')) {
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.taskSet);
+        const st = taskStates(S.tasks.items[i]);
+        pause();
+        if (st.from) { state.v = st.from; commit(); }
+        state.v = st.set;
+        commit();
+        for (const msg of document.querySelectorAll('.lab-tmsg')) msg.textContent = '';
+        b.parentElement.querySelector('.lab-tmsg').textContent = '맞췄어요. 위 지표와 그래프를 봐요.';
+        const target = document.querySelector('.lab-results');
+        if (target) target.scrollIntoView({ behavior: Viz.reduced() ? 'auto' : 'smooth', block: 'start' });
+      });
+    }
+  }
+
+  // ---------- boot ----------
+  const mc = $('lab-metrics');
+  mc.style.setProperty('--lab-mcols', String(METRICS.length));
+  if (METRICS.length % 2) mc.classList.add('lab-odd');
+  for (const c of CHARTS) {
+    for (const r of document.querySelectorAll(`input[name="lab-view-${c.id}"]`)) r.addEventListener('change', () => { state.views[c.id] = Number(r.value); timeChart(c, $(`lab-chart-${c.id}`)); });
+  }
+  readColors();
+  syncControls();
+  state.cur = analyze(state.v);
+  state.anchor = state.cur;
+  state.T = duration();
+  bindControls();
+  bindTransport();
+  bindTasks();
+  fillAnswers();
+  renderAll();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); drawApparatus(); });
+  new MutationObserver(() => { readColors(); drawApparatus(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  let rsRaf = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(rsRaf);
+    rsRaf = requestAnimationFrame(() => {
+      if (CHARTS.some((c) => widths[c.id] !== $(`lab-chart-${c.id}`).clientWidth)) renderCharts(false);
+      drawApparatus();
+    });
+  });
+  ro.observe($('lab-metrics').parentElement);
+  if (canvas) ro.observe(canvas);
+
+  Viz.addChecks(() => {
+    const r = analyze(state.v);
+    const shown = METRICS.map((m) => document.querySelector(`[data-metric="${m.key}"] .lab-mnum`).textContent);
+    const want = METRICS.map((m) => fmtN(r.metrics[m.key], m.decimals ?? 0));
+    return [
+      { name: '과제 답의 계산값이 다 있어요', want: [], got: missing },
+      { name: '지표 카드가 지금 손잡이 값의 모형 결과와 같아요', want, got: shown },
+    ];
+  });
+  window.__lab = { state, analyze, commit, setT, play, pause, applyPick };
+})();
+</script>
+</body>
+</html>

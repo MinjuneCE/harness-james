@@ -1,0 +1,1329 @@
+<title>지수 백오프와 지터</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* ⑤ compare: settings → verdict → two lanes on one clock (strip + per-second chart) → replay bar + scenes → metric bars */
+.race { display: grid; gap: 14px; }
+.setup { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px; }
+.toggle .knob { width: 30px; height: 18px; border-radius: 999px; background: var(--border); position: relative; transition: background-color .25s var(--ease); flex: none; }
+.toggle .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); transition: transform .25s var(--ease); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.toggle[aria-pressed="true"] .knob { background: var(--accent); }
+.toggle[aria-pressed="true"] .knob::after { transform: translateX(12px); }
+
+.verdict { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); }
+.verdict .k { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.verdict .line { font-size: 17px; font-weight: 600; }
+.verdict ul { margin: 0; padding-left: 1.2em; font-size: 14px; color: var(--muted); display: grid; gap: 2px; }
+.verdict ul:empty { display: none; }
+
+.lanes { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .lanes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lane { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.lane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.lane-head .side-lbl { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.lane-head .sw { width: 14px; height: 14px; }
+.lane-head select { min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; max-width: 100%; }
+.count { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); min-height: 1.6em; }
+.count span { display: inline-flex; align-items: center; gap: 4px; }
+.count b { color: var(--text); font-weight: 700; }
+.chart-cap { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; overflow: hidden; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart .t-strong { fill: var(--text); }
+.beyond { font-size: 12px; color: var(--muted); }
+.beyond:empty { display: none; }
+.diff-panel { display: grid; gap: 8px; }
+.legend .k-line { display: inline-block; width: 22px; height: 0; border-top: 1.5px dashed var(--muted); }
+.legend .k-band { background: var(--band-alert); border: 1px solid var(--border); }
+
+.race-foot { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .race-foot { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+.race-foot .rp-list li:not(.is-current) p { display: none; }
+
+.metrics { display: grid; gap: 14px; }
+.metric { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .metric { grid-template-columns: 190px minmax(0, 1fr); align-items: center; } }
+.metric-name { font-weight: 600; font-size: 14px; }
+.metric-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.bars { display: grid; gap: 4px; }
+.bar-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.bar-row .who { color: var(--muted); font-size: 12px; }
+.bar-track { height: 12px; position: relative; }
+.bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .45s var(--ease); }
+.bar-val { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 9ch; text-align: right; }
+.better { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--ok); color: var(--text); }
+.same { color: var(--muted); font-size: 11px; margin-left: 6px; }
+details.data summary { cursor: pointer; color: var(--accent); font-size: 14px; margin-top: 4px; }
+details.data .tablewrap { overflow-x: auto; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+details.data table { border-collapse: collapse; font-size: 13px; width: 100%; }
+details.data th, details.data td { padding: 3px 8px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+details.data th:first-child, details.data td:first-child { text-align: left; }
+details.data th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+</style>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="compare"><b>형식 ⑤</b> 나란히 비교형</span>
+<span class="reason" id="viz-reason" data-kind="auto">맞대어 고를 방식이 있는 개념이라 나란히 비교형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">지수 백오프와 지터</h1>
+<p class="lead" id="viz-definition">실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고(<span class="term" data-term="backoff" tabindex="0">지수 백오프</span>) 조금씩 흩뜨리는(<span class="term" data-term="jitter" tabindex="0">지터</span>) 방법이에요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>같은 상황에서 방식마다 성공과 포기가 얼마나 다른지</li><li><span class="term" data-term="jitter" tabindex="0">지터</span>가 서버가 돌아온 뒤의 몰림을 어떻게 줄이는지</li><li>실패가 없는 평소에는 방식 차이가 없다는 것</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<div class="race">
+<h2 class="sr-only">두 방식 나란히 재생</h2>
+<div class="setup">
+<div class="field"><span class="lbl" id="cp-sit-lbl">상황</span>
+<fieldset class="seg" aria-labelledby="cp-sit-lbl"><legend>상황</legend>
+<label><input type="radio" name="cp-sit" value="outage" checked><span>서버 3초 멈춤</span></label><label><input type="radio" name="cp-sit" value="normal"><span>평소</span></label><label><input type="radio" name="cp-sit" value="burst"><span>순간 폭주</span></label>
+</fieldset></div>
+<div class="field"><span class="lbl" id="cp-range-lbl">보기 범위</span>
+<fieldset class="seg" aria-labelledby="cp-range-lbl"><legend>보기 범위</legend>
+<label><input type="radio" name="cp-range" value="20" checked><span>처음 20초</span></label><label><input type="radio" name="cp-range" value="70"><span>70초 전체</span></label>
+</fieldset></div>
+<button type="button" class="toggle" id="cp-diff" aria-pressed="false"><span class="knob" aria-hidden="true"></span>차이만 보기</button>
+</div>
+<p class="hint" id="cp-desc">200명이 0.5초 안에 보내요. 서버는 처음 3초 동안 멈춰 있고, 그 뒤 처리량은 초당 40이에요.</p>
+<section class="verdict" aria-live="polite" aria-labelledby="cp-verdict-k">
+<span class="k" id="cp-verdict-k">결론</span>
+<p class="line" id="cp-verdict"></p>
+<ul id="cp-notes"></ul>
+</section>
+<div class="panel lanes" id="cp-lanes">
+<section class="lane" id="cp-lane-L" aria-label="왼쪽 줄">
+<div class="lane-head"><span class="side-lbl">왼쪽</span><span class="sw" id="cp-sw-L"></span>
+<select id="cp-opt-L" aria-label="왼쪽 줄 방식"><option value="fixed" selected>고정 간격</option><option value="exp">지수 백오프</option><option value="jitter">지수 백오프 + 지터</option><option value="equal">반반 지터</option></select></div>
+<p class="count" id="cp-count-L"></p>
+<div class="chart-cap"><span id="cp-strip-cap-L"></span></div>
+<div class="chart strip" id="cp-strip-L"></div>
+<div class="chart-cap load-cap"><span>초당 호출 수(부하)</span></div>
+<div class="chart load" id="cp-load-L"></div>
+<p class="beyond" id="cp-beyond-L"></p>
+</section>
+<section class="lane" id="cp-lane-R" aria-label="오른쪽 줄">
+<div class="lane-head"><span class="side-lbl">오른쪽</span><span class="sw" id="cp-sw-R"></span>
+<select id="cp-opt-R" aria-label="오른쪽 줄 방식"><option value="fixed">고정 간격</option><option value="exp">지수 백오프</option><option value="jitter" selected>지수 백오프 + 지터</option><option value="equal">반반 지터</option></select></div>
+<p class="count" id="cp-count-R"></p>
+<div class="chart-cap"><span id="cp-strip-cap-R"></span></div>
+<div class="chart strip" id="cp-strip-R"></div>
+<div class="chart-cap load-cap"><span>초당 호출 수(부하)</span></div>
+<div class="chart load" id="cp-load-R"></div>
+<p class="beyond" id="cp-beyond-R"></p>
+</section>
+</div>
+<div class="legend" aria-label="표시 뜻"><span><i class="mk mk-ok" role="img" aria-label="성공"></i> 성공</span><span><i class="mk mk-fail" role="img" aria-label="실패"></i> 실패(다시 보냄)</span><span><i class="mk mk-giveup" role="img" aria-label="포기"></i> 포기</span><span id="cp-legend-cap"></span><span id="cp-legend-band"></span><span><svg width="10" height="14" aria-hidden="true"><line x1="5" x2="5" y1="0" y2="14" stroke="var(--accent)" stroke-width="2"/></svg> 지금 시각</span></div>
+<section class="panel diff-panel" id="cp-diff-panel" hidden aria-labelledby="cp-diff-h">
+<div class="panel-title"><h3 id="cp-diff-h">두 줄을 한 축에 겹쳐 보기</h3><span class="hint">음영: 두 줄의 차이</span></div>
+<div class="legend" id="cp-diff-legend"></div>
+<div class="chart" id="cp-diff-chart"></div>
+</section>
+<div class="race-foot">
+<section class="panel" aria-labelledby="cp-ctl-h">
+<div class="panel-title"><h3 id="cp-ctl-h">재생: 두 줄이 같은 시계로 움직여요</h3><span class="hint">보기 범위를 10초 동안 재생해요</span></div>
+<div id="cp-controls"></div>
+<p class="keys">키보드: <kbd>Space</kbd> 재생·멈춤 · <kbd>←</kbd> <kbd>→</kbd> 한 칸 · 시간 막대는 끌어서 옮겨요</p>
+</section>
+<section class="panel" aria-labelledby="cp-scn-h">
+<div class="panel-title"><h3 id="cp-scn-h">장면</h3><span class="hint">누르면 그 시각으로 가요</span></div>
+<ol class="scenes rp-list" id="cp-scenes"><li id="scene-1" data-scene="0"><button type="button" class="rp-scene"><span class="rp-num">1</span><span class="rp-label">출발: 모두 503</span></button><p>200명이 0.5초 안에 보내요. 서버가 멈춰 있어서 모두 <span class="term" data-term="s503" tabindex="0">503</span>을 받아요.</p></li><li id="scene-2" data-scene="1"><button type="button" class="rp-scene"><span class="rp-num">2</span><span class="rp-label">멈춘 동안 다시 두드림</span></button><p>멈춘 3초 동안은 어느 방식도 모두 실패해요. 고정 간격은 1초마다 같은 높이로 솟아요.</p></li><li id="scene-3" data-scene="2"><button type="button" class="rp-scene"><span class="rp-num">3</span><span class="rp-label">서버가 돌아온 뒤</span></button><p>3초에 서버가 돌아와요. 처리량은 초당 40이에요. 넘친 요청은 <span class="term" data-term="s429" tabindex="0">429</span>를 받아요.</p></li><li id="scene-4" data-scene="3"><button type="button" class="rp-scene"><span class="rp-num">4</span><span class="rp-label">남은 사람들</span></button><p>지수 백오프는 7·15·31·63초에 다시 몰려요. 지터는 낮고 넓게 퍼져요.</p></li></ol>
+</section>
+</div>
+<section class="panel" aria-labelledby="cp-m-h">
+<div class="panel-title"><h2 id="cp-m-h">지표 비교</h2><span class="hint">70초 계산 전체 기준 · 시드 42</span></div>
+<div class="metrics" id="cp-metrics"></div>
+<details class="data">
+<summary>숫자 표로 보기 (초당 호출 수(부하))</summary>
+<div class="tablewrap"><table id="cp-table"></table></div>
+</details>
+</section>
+</div>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>고정 간격과 지터 없는 지수 백오프는 모두 같은 순간에 다시 몰려요.</li><li>지터는 다시 보내는 때를 흩뜨려요. 서버 3초 멈춤에서 돌아온 뒤 최대 부하가 200 → 75/초로 줄고, 성공이 80 → 199로 늘어요.</li><li>실패가 없는 평소에는 어느 방식이든 결과가 같아요. 차이는 실패가 몰릴 때 나요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ 지수 백오프만 하면 몰림이 풀려요.</span><br><span class="fix"><strong>모두 같은 간격을 쓰면 파도도 같은 순간에 와요.</strong> 지수 백오프의 부하는 0·1·3초에 200명, 7초에 180명, 15초에 160명으로 솟아요.</span></p><p><span class="no">✕ 지터는 처음부터 부하를 줄여요.</span><br><span class="fix"><strong>첫 1초에는 오히려 더 두드려요(384/초).</strong> 첫 대기가 0~1초라서 그래요. 차이는 서버가 돌아온 뒤에 나요.</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>네트워크 지연은 0이에요. 응답이 바로 와요.</li><li>서버 처리량은 초당 40으로 고정이에요. 넘친 요청은 <span class="term" data-term="s429" tabindex="0">429</span>, 멈춘 동안은 <span class="term" data-term="s503" tabindex="0">503</span>을 받아요.</li><li>100ms 단위로 70초까지 계산해요. 무작위는 시드 42 한 번의 결과예요.</li><li>모든 클라이언트가 같은 방식을 써요. <span class="term" data-term="retry-after" tabindex="0">Retry-After</span>(기다릴 시간을 알려 주는 응답 머리글)는 넣지 않았어요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="backoff" tabindex="0">지수 백오프</span></li><li><span class="term" data-term="jitter" tabindex="0">지터</span></li><li><span class="term" data-term="s429" tabindex="0">429</span></li><li><span class="term" data-term="s503" tabindex="0">503</span></li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span></li><li><span class="term" data-term="equal-jitter" tabindex="0">반반 지터</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" target="_blank" rel="noopener">AWS Architecture Blog, Exponential Backoff And Jitter</a></li><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Amazon Builders&#39; Library, Timeouts, retries, and backoff with jitter</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6585#section-4" target="_blank" rel="noopener">RFC 6585 §4 (429 Too Many Requests)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" target="_blank" rel="noopener">RFC 9110 §10.2.3 (Retry-After)</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz 지수 백오프와 지터">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz 지수 백오프와 지터</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"backoff-jitter-compare","title":"지수 백오프와 지터","docTitle":"지수 백오프와 지터","format":"compare","reason":{"kind":"auto","text":"맞대어 고를 방식이 있는 개념이라 나란히 비교형으로 보여 줘요."},"definition":"실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.","learn":["같은 상황에서 방식마다 성공과 포기가 얼마나 다른지","[[jitter]]가 서버가 돌아온 뒤의 몰림을 어떻게 줄이는지","실패가 없는 평소에는 방식 차이가 없다는 것"],"terms":{"backoff":{"name":"지수 백오프","def":"실패할 때마다 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요."},"jitter":{"name":"지터","def":"대기 시간에 무작위 값을 섞는 일이에요. 여러 클라이언트가 같은 순간에 다시 몰리지 않게 해요."},"s429":{"name":"429","def":"너무 많이 보냈다는 응답이에요(RFC 6585 §4). 잠시 뒤 다시 보내야 해요."},"s503":{"name":"503","def":"서버가 잠시 일을 못 한다는 응답이에요. 멈춤이나 점검 때 와요."},"retry-after":{"name":"Retry-After","def":"다시 보내기 전에 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 적어도 그만큼 기다려요."},"equal-jitter":{"name":"반반 지터","def":"상한의 절반은 꼭 기다리고, 나머지 절반에서만 무작위로 뽑는 지터예요."}},"recap":{"core":["고정 간격과 지터 없는 지수 백오프는 모두 같은 순간에 다시 몰려요.","지터는 다시 보내는 때를 흩뜨려요. 서버 3초 멈춤에서 돌아온 뒤 최대 부하가 200 → 75/초로 줄고, 성공이 80 → 199로 늘어요.","실패가 없는 평소에는 어느 방식이든 결과가 같아요. 차이는 실패가 몰릴 때 나요."],"myths":[{"claim":"지수 백오프만 하면 몰림이 풀려요.","fix":"**모두 같은 간격을 쓰면 파도도 같은 순간에 와요.** 지수 백오프의 부하는 0·1·3초에 200명, 7초에 180명, 15초에 160명으로 솟아요."},{"claim":"지터는 처음부터 부하를 줄여요.","fix":"**첫 1초에는 오히려 더 두드려요(384/초).** 첫 대기가 0~1초라서 그래요. 차이는 서버가 돌아온 뒤에 나요."}],"simplified":["네트워크 지연은 0이에요. 응답이 바로 와요.","서버 처리량은 초당 40으로 고정이에요. 넘친 요청은 [[s429]], 멈춘 동안은 [[s503]]을 받아요.","100ms 단위로 70초까지 계산해요. 무작위는 시드 42 한 번의 결과예요.","모든 클라이언트가 같은 방식을 써요. [[retry-after]](기다릴 시간을 알려 주는 응답 머리글)는 넣지 않았어요."]},"sources":[{"label":"AWS Architecture Blog, Exponential Backoff And Jitter","url":"https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"},{"label":"Amazon Builders' Library, Timeouts, retries, and backoff with jitter","url":"https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"},{"label":"RFC 6585 §4 (429 Too Many Requests)","url":"https://www.rfc-editor.org/rfc/rfc6585#section-4"},{"label":"RFC 9110 §10.2.3 (Retry-After)","url":"https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3"}],"stage":{"title":"두 방식 나란히 재생","options":[{"key":"fixed","label":"고정 간격"},{"key":"exp","label":"지수 백오프"},{"key":"jitter","label":"지수 백오프 + 지터","tags":["jitter"]},{"key":"equal","label":"반반 지터","tags":["jitter"]}],"lanes":["fixed","jitter"],"laneNames":["왼쪽","오른쪽"],"situationLabel":"상황","situation":"outage","situations":[{"key":"outage","label":"서버 3초 멈춤","desc":"200명이 0.5초 안에 보내요. 서버는 처음 3초 동안 멈춰 있고, 그 뒤 처리량은 초당 40이에요.","scenes":[{"end":1,"title":"출발: 모두 503","text":"200명이 0.5초 안에 보내요. 서버가 멈춰 있어서 모두 [[s503]]을 받아요."},{"end":3,"title":"멈춘 동안 다시 두드림","text":"멈춘 3초 동안은 어느 방식도 모두 실패해요. 고정 간격은 1초마다 같은 높이로 솟아요."},{"end":8,"title":"서버가 돌아온 뒤","text":"3초에 서버가 돌아와요. 처리량은 초당 40이에요. 넘친 요청은 [[s429]]를 받아요."},{"end":null,"title":"남은 사람들","text":"지수 백오프는 7·15·31·63초에 다시 몰려요. 지터는 낮고 넓게 퍼져요."}]},{"key":"normal","label":"평소","desc":"40명이 2초에 걸쳐 보내요. 처리량은 초당 40이라 넘치지 않아요.","scenes":[{"end":2,"title":"40명이 2초에 걸쳐 보내요","text":"처리량 40/초 안이라 모두 바로 성공해요."},{"end":null,"title":"다시 보낼 일이 없어요","text":"실패가 없으면 재시도도 없어요. 그래서 어느 방식을 골라도 결과가 같아요."}]},{"key":"burst","label":"순간 폭주","desc":"400명이 0.5초 안에 몰려요. 처리량은 초당 40이에요.","scenes":[{"end":1,"title":"400명이 0.5초에 몰려요","text":"처리량 40/초를 크게 넘어요. 대부분 429를 받아요."},{"end":8,"title":"다시 두드리는 파도","text":"고정 간격과 지수 백오프는 모두 같은 순간에 다시 몰려요. 지터는 흩어져요."},{"end":null,"title":"남은 사람들","text":"고정 간격은 6초 무렵 260명이 포기해요. 지터는 25초 무렵까지 400명이 모두 성공해요."}]}],"rangeLabel":"보기 범위","ranges":[{"value":20,"label":"처음 20초"},{"value":70,"label":"70초 전체"}],"unit":"초","playSeconds":10,"strip":{"caption":"요청 띠 · 한 줄 = 한 사람 ({total}명 가운데 {rows}명)","first":"1번","last":"{total}번","beyond":"{range}초 뒤에도 {n}번 더 보내요. '70초 전체'로 볼 수 있어요."},"series":{"title":"초당 호출 수(부하)","name":"호출","capLabel":"용량 {cap}/초","bandLabel":"서버 멈춤"},"legend":{"ok":"성공","fail":"실패(다시 보냄)","giveup":"포기","band":"서버 멈춘 구간","now":"지금 시각"},"counters":[{"key":"ok","mark":"ok","text":"성공 {n}명"},{"key":"fail","mark":"fail","text":"실패한 시도 {n}번"},{"key":"giveup","mark":"giveup","text":"포기 {n}명"},{"key":"left","text":"남은 사람 {n}명"}],"metricsTitle":"지표 비교","metricsHint":"70초 계산 전체 기준 · 시드 42","metrics":[{"key":"served","name":"성공","unit":"명","better":"high"},{"key":"gaveUp","name":"포기","unit":"명","better":"low"},{"key":"calls","name":"총 호출","unit":"번","better":"low","note":"적을수록 서버가 편해요"},{"key":"peak","name":"최대 부하","names":{"outage":"돌아온 뒤 최대 부하"},"unit":"/초","better":"low","note":"가장 붐빈 1초"},{"key":"p50DoneSec","name":"절반 성공 시각","unit":"초","digits":1,"better":"low","note":"성공한 사람의 가운데"}],"diffLabel":"차이만 보기","verdict":{"line":[{"if":"same","text":"{sit}: 두 줄이 같은 방식이라 결과도 같아요(성공 {L.served} 대 {R.served})."},{"if":"equal:served,gaveUp,calls,peak","text":"{sit}: 차이가 없어요. 실패가 없어서 다시 보낼 일이 없어요. 성공({L.served} 대 {R.served})도 총 호출({L.calls} 대 {R.calls})도 같아요."},{"text":"{sit}: 성공 {L.served} 대 {R.served}, {name.peak} {L.peak} 대 {R.peak}/초예요."}],"notes":[{"if":["!same","differ:served"],"text":"{best.served|이/가} {gap.served}명 더 성공해요."},{"if":"situation:outage","text":"멈춘 3초 동안은 어느 방식도 모두 실패해요."},{"if":["situation:outage","tagmore:jitter:peakAll"],"text":"{tag|은/는} 첫 대기가 짧을 수 있어요. 그래서 처음 1초에 더 자주 두드려요({tag.peakAll} 대 {untag.peakAll}/초). 차이는 서버가 돌아온 뒤에 나요."},{"if":["situation:burst","!same","differ:peak"],"text":"이 상황에는 멈춘 구간이 없어요. 그래서 최대 부하는 첫 1초에 나와요."},{"if":["!same","!equal:served,gaveUp,calls,peak","gap:lastDoneSec\u003e5"],"text":"마지막 성공은 {L.lastDoneSec}초 대 {R.lastDoneSec}초예요."}]}}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"출발: 모두 503"},{"id":"scene-2","title":"멈춘 동안 다시 두드림"},{"id":"scene-3","title":"서버가 돌아온 뒤"},{"id":"scene-4","title":"남은 사람들"},{"id":"scene-5","title":"40명이 2초에 걸쳐 보내요","branch":"평소"},{"id":"scene-6","title":"다시 보낼 일이 없어요","branch":"평소"},{"id":"scene-7","title":"400명이 0.5초에 몰려요","branch":"순간 폭주"},{"id":"scene-8","title":"다시 두드리는 파도","branch":"순간 폭주"},{"id":"scene-9","title":"남은 사람들","branch":"순간 폭주"}]</script>
+<script>
+// Retry load model for the compare page. The block below is the shared retry simulation,
+// copied unchanged (markers included).
+// ---- shared retry simulation: copy this block unchanged into every page that shows load numbers ----
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const SCENARIOS = {
+  outage: { label: '서버 3초 멈춤', clients: 200, spreadSec: 0.5, downSec: 3, capacityPerSec: 40 },
+  normal: { label: '평소', clients: 40, spreadSec: 2, downSec: 0, capacityPerSec: 40 },
+  burst:  { label: '순간 폭주', clients: 400, spreadSec: 0.5, downSec: 0, capacityPerSec: 40 },
+};
+const BASE_PARAMS = { base: 1, factor: 2, cap: 32, maxRetries: 6, jitter: 'none' };
+const POLICIES = {
+  fixed:  { label: '고정 간격',          params: { ...BASE_PARAMS, factor: 1 } },
+  exp:    { label: '지수 백오프',        params: { ...BASE_PARAMS } },
+  jitter: { label: '지수 백오프 + 지터', params: { ...BASE_PARAMS, jitter: 'full' } },
+};
+function backoffWait(n, p, rnd) {
+  const ceil = Math.min(p.cap, p.base * Math.pow(p.factor, n));
+  if (p.jitter === 'full') return rnd() * ceil;
+  if (p.jitter === 'equal') return ceil / 2 + rnd() * (ceil / 2);
+  return ceil;
+}
+function simulate(scenario, params, opts = {}) {
+  const tickSec = opts.tickSec ?? 0.1, horizonSec = opts.horizonSec ?? 70, seed = opts.seed ?? 42;
+  const rnd = mulberry32(seed);
+  const nTicks = Math.round(horizonSec / tickSec);
+  const capPerTick = scenario.capacityPerSec * tickSec;
+  const clients = Array.from({ length: scenario.clients }, (_, id) => ({ id, next: rnd() * scenario.spreadSec, fails: 0, state: 'waiting', doneAt: null }));
+  const load = new Array(nTicks).fill(0), okT = new Array(nTicks).fill(0), failT = new Array(nTicks).fill(0), giveupT = new Array(nTicks).fill(0);
+  const events = []; // { t, id, result: 'ok' | 'fail' | 'giveup', code, wait }
+  let credit = 0;
+  for (let k = 0; k < nTicks; k++) {
+    const t0 = k * tickSec, t1 = t0 + tickSec;
+    const arriving = clients.filter((c) => c.state === 'waiting' && c.next < t1).sort((a, b) => a.next - b.next);
+    const up = t0 >= scenario.downSec;
+    let budget = 0;
+    if (up) { credit += capPerTick; budget = Math.floor(credit + 1e-9); credit -= budget; } else { credit = 0; }
+    load[k] = arriving.length;
+    for (const c of arriving) {
+      const at = Math.max(c.next, t0);
+      if (up && budget > 0) {
+        budget--; c.state = 'done'; c.doneAt = at; okT[k]++;
+        events.push({ t: at, id: c.id, result: 'ok', code: 200 });
+        continue;
+      }
+      const code = up ? 429 : 503;
+      if (c.fails >= params.maxRetries) {
+        c.state = 'gaveup'; giveupT[k]++; failT[k]++;
+        events.push({ t: at, id: c.id, result: 'giveup', code });
+        continue;
+      }
+      const wait = backoffWait(c.fails, params, rnd);
+      c.fails++; c.next = at + wait; failT[k]++;
+      events.push({ t: at, id: c.id, result: 'fail', code, wait });
+    }
+  }
+  const served = clients.filter((c) => c.state === 'done');
+  const doneTimes = served.map((c) => c.doneAt).sort((a, b) => a - b);
+  // busiest 1-second window, overall and after the server is back up
+  let peakPerSec = 0, peakAfterUpPerSec = 0;
+  const w = Math.round(1 / tickSec), upTick = Math.ceil(scenario.downSec / tickSec - 1e-9);
+  for (let k = 0; k + w <= nTicks; k++) {
+    let s = 0; for (let j = k; j < k + w; j++) s += load[j];
+    peakPerSec = Math.max(peakPerSec, s);
+    if (k >= upTick) peakAfterUpPerSec = Math.max(peakAfterUpPerSec, s);
+  }
+  const calls = load.reduce((a, b) => a + b, 0);
+  const pct = (q) => (doneTimes.length ? doneTimes[Math.min(doneTimes.length - 1, Math.floor(q * (doneTimes.length - 1)))] : null);
+  return {
+    tickSec, load, ok: okT, fail: failT, giveup: giveupT, events,
+    metrics: {
+      clients: scenario.clients, calls, served: served.length, gaveUp: clients.filter((c) => c.state === 'gaveup').length,
+      stillWaiting: clients.filter((c) => c.state === 'waiting').length,
+      wasted: calls - served.length, peakPerSec, peakAfterUpPerSec, capacityPerSec: scenario.capacityPerSec,
+      p50DoneSec: pct(0.5), lastDoneSec: doneTimes.length ? doneTimes[doneTimes.length - 1] : null,
+    },
+  };
+}
+// ---- end of shared block ----
+
+const MODEL = {
+  options: {
+    ...POLICIES,
+    equal: { label: '반반 지터', params: { ...BASE_PARAMS, jitter: 'equal' } },
+  },
+  sampleRows: 30,
+  cache: {},
+  // compare template contract: run(optionKey, situationKey) → { horizon, perSec, okSec, failSec, cum, total, rows, marks, capacity, band, metrics }
+  run(option, situation) {
+    const key = `${situation}:${option}`;
+    if (MODEL.cache[key]) return MODEL.cache[key];
+    const sc = SCENARIOS[situation];
+    const res = simulate(sc, MODEL.options[option].params);
+    const perTick = Math.round(1 / res.tickSec);
+    const secs = Math.floor(res.load.length / perTick);
+    const perSec = [], okSec = [], failSec = [];
+    for (let s = 0; s < secs; s++) {
+      let a = 0, o = 0, f = 0;
+      for (let k = s * perTick; k < (s + 1) * perTick; k++) { a += res.load[k]; o += res.ok[k]; f += res.fail[k]; }
+      perSec.push(a); okSec.push(o); failSec.push(f);
+    }
+    const n = res.load.length;
+    const ok = [0], fail = [0], giveup = [0], left = [sc.clients];
+    for (let k = 0; k < n; k++) {
+      ok.push(ok[k] + res.ok[k]);
+      giveup.push(giveup[k] + res.giveup[k]);
+      fail.push(fail[k] + res.fail[k] - res.giveup[k]);
+      left.push(sc.clients - ok[k + 1] - giveup[k + 1]);
+    }
+    const rows = Math.min(MODEL.sampleRows, sc.clients);
+    const rowOf = new Map();
+    for (let i = 0; i < rows; i++) rowOf.set(Math.floor((i * sc.clients) / rows), i);
+    const tries = new Map();
+    const marks = [];
+    for (const e of res.events) {
+      const a = (tries.get(e.id) || 0) + 1;
+      tries.set(e.id, a);
+      if (!rowOf.has(e.id)) continue;
+      const what = e.result === 'ok' ? '200 성공' : e.result === 'giveup' ? `${e.code} 뒤 포기` : `${e.code} 실패 → ${e.wait.toFixed(2)}초 뒤 다시`;
+      marks.push({ t: e.t, row: rowOf.get(e.id), result: e.result, tip: `${e.id + 1}번 사람 · ${a}번째 시도 · ${e.t.toFixed(2)}초 · ${what}` });
+    }
+    const m = res.metrics;
+    const out = {
+      horizon: secs, perSec, okSec, failSec,
+      cum: { tick: res.tickSec, ok, fail, giveup, left },
+      total: sc.clients, rows, marks,
+      capacity: sc.capacityPerSec,
+      band: sc.downSec > 0 ? [0, sc.downSec] : null,
+      metrics: {
+        served: m.served, gaveUp: m.gaveUp, calls: m.calls,
+        peak: sc.downSec > 0 ? m.peakAfterUpPerSec : m.peakPerSec,
+        peakAll: m.peakPerSec, p50DoneSec: m.p50DoneSec, lastDoneSec: m.lastDoneSec,
+      },
+    };
+    MODEL.cache[key] = out;
+    return out;
+  },
+  checks() {
+    const rows = [];
+    const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
+    const want = {
+      outage: {
+        fixed: [80, 120, 1280, 200, 4.4, 6.4], exp: [100, 100, 1200, 200, 15.2, 63.4],
+        jitter: [199, 1, 915, 75, 5.6, 21.9], equal: [200, 0, 882, 105, 6.5, 27.5],
+      },
+      normal: { fixed: [40, 0, 40, 24, 0.9, 1.8], exp: [40, 0, 40, 24, 0.9, 1.8], jitter: [40, 0, 40, 24, 0.9, 1.8], equal: [40, 0, 40, 24, 0.9, 1.8] },
+      burst: { fixed: [140, 260, 2380, 400], exp: [140, 260, 2380, 400], jitter: [400, 0, 1683, 740] },
+    };
+    for (const [sit, byOpt] of Object.entries(want)) {
+      for (const [opt, w] of Object.entries(byOpt)) {
+        const m = MODEL.run(opt, sit).metrics;
+        const got = [m.served, m.gaveUp, m.calls, m.peak, r1(m.p50DoneSec), r1(m.lastDoneSec)].slice(0, w.length);
+        rows.push({ name: `${SCENARIOS[sit].label} · ${MODEL.options[opt].label}: 성공, 포기, 총 호출, 최대 부하${w.length > 4 ? ', 절반 성공, 마지막 성공' : ''}`, want: w, got });
+      }
+    }
+    rows.push({ name: '서버 3초 멈춤 · 고정 간격: 0~19초 초당 부하', want: [200, 200, 200, 200, 180, 160, 140, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], got: MODEL.run('fixed', 'outage').perSec.slice(0, 20) });
+    rows.push({ name: '서버 3초 멈춤 · 지수 백오프: 0~8초 초당 부하, 15초에 160', want: [[200, 200, 0, 200, 0, 0, 0, 180, 0], 160], got: [MODEL.run('exp', 'outage').perSec.slice(0, 9), MODEL.run('exp', 'outage').perSec[15]] });
+    rows.push({ name: '서버 3초 멈춤 · 전체 지터: 0~19초 초당 부하', want: [384, 149, 120, 73, 53, 46, 24, 17, 11, 10, 11, 8, 2, 1, 1, 2, 0, 2, 0, 0], got: MODEL.run('jitter', 'outage').perSec.slice(0, 20) });
+    rows.push({ name: '서버 3초 멈춤 · 전체 지터: 첫 1초 384/초', want: 384, got: MODEL.run('jitter', 'outage').metrics.peakAll });
+    return rows;
+  },
+};
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+/* viz:engine:start replay-engine */
+// Replay engine shared by the replay (③) and compare (⑤) templates. It knows nothing about any concept.
+// A script is { scenes: [{ id, label, html?, detail?, end }], rate, readout? }.
+//   label  plain text (screen reader, dot title)   html  list label markup (defaults to escaped label)
+//   detail markup under the list label              end   scene end on the script clock (strictly increasing)
+// Scene i spans (end[i-1], end[i]]; its resting state is its end. The engine owns play/pause, step, scrub,
+// speed, keyboard (Space, ←, →, Home, End), the scene list ids and #scene-N hashes. No autoplay.
+const ReplayEngine = (() => {
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+  // eased progress of a sub-motion that runs from a to b inside a scene's local 0..1
+  const seg = (p, a, b) => easeOut((p - a) / (b - a));
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  const ICON = {
+    first: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM14 3v10L5 8z"/></svg>',
+    prev: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg>',
+    next: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg>',
+    play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',
+  };
+  // control styles travel with the engine so both templates draw the same bar
+  const CSS = `
+.rp { display: grid; gap: 10px; }
+.rp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px; }
+.rp-btn:hover { border-color: var(--muted); }
+.rp-btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.rp-play { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; min-width: 88px; justify-content: center; }
+@media (max-width: 480px) { .rp-buttons { gap: 4px; } .rp-btn { padding: 6px 9px; gap: 4px; } .rp-play { min-width: 0; } }
+.rp-track { position: relative; height: 30px; cursor: pointer; touch-action: none; margin-inline: 8px; }
+.rp-rail { position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.rp-fill { height: 100%; width: 0; background: var(--accent); }
+.rp-dots { position: absolute; inset: 0; pointer-events: none; }
+.rp-dot { position: absolute; top: 10px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.rp-dot.is-past { border-color: var(--accent); background: var(--accent); }
+.rp-thumb { position: absolute; top: 6px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.25); pointer-events: none; }
+.rp-track:focus-visible { outline-offset: 4px; }
+.rp-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rp-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rp-list li { border-radius: 8px; padding: 6px 8px; border: 1px solid transparent; scroll-margin-top: 16px; }
+.rp-list li.is-current { background: var(--sunk); border-color: var(--border); }
+.rp-list li p { margin: 2px 0 0 30px; font-size: 13px; color: var(--muted); }
+.rp-scene { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.rp-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--border); color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-current .rp-num { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.rp-label { font-weight: 600; font-size: 14px; }
+.rp-list li:target { outline: 2px solid var(--accent); }`;
+  function injectCss() {
+    if (typeof document === 'undefined' || document.getElementById('rp-engine-css')) return;
+    const el = document.createElement('style');
+    el.id = 'rp-engine-css';
+    el.textContent = CSS;
+    document.head.appendChild(el);
+  }
+  let uid = 0;
+
+  function listItem(s, i) {
+    return `<li id="${esc(s.id)}" data-scene="${i}"><button type="button" class="rp-scene"><span class="rp-num">${i + 1}</span><span class="rp-label">${s.html ?? esc(s.label)}</span></button>${s.detail ? `<p>${s.detail}</p>` : ''}</li>`;
+  }
+
+  function mount({ controls, list, render, reducedQuery, keys = true, speeds = [0.5, 1, 2], onScene }) {
+    injectCss();
+    const name = `rp${++uid}`;
+    const rq = reducedQuery !== undefined ? reducedQuery : (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
+    let script = null, ends = [], total = 1, pos = 0, playing = false, speed = 1, stopAt = null;
+    let raf = 0, timer = 0, lastTs = 0, lastIdx = -1;
+    const reduced = () => !!(rq && rq.matches);
+
+    controls.classList.add('rp');
+    controls.innerHTML = `
+      <div class="rp-buttons" role="group" aria-label="재생 조작">
+        <button type="button" class="rp-btn" data-rp="first" aria-label="처음으로">${ICON.first}<span>처음</span></button>
+        <button type="button" class="rp-btn" data-rp="prev" aria-label="한 칸 뒤로 (← 키)">${ICON.prev}<span>한 칸</span></button>
+        <button type="button" class="rp-btn rp-play" data-rp="play" aria-label="재생 (Space 키)" aria-pressed="false">${ICON.play}<span>재생</span></button>
+        <button type="button" class="rp-btn" data-rp="next" aria-label="한 칸 앞으로 (→ 키)"><span>한 칸</span>${ICON.next}</button>
+      </div>
+      <div class="rp-track" role="slider" tabindex="0" aria-label="재생 위치. 끌어서 옮겨요" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rp-rail"><div class="rp-fill"></div></div>
+        <div class="rp-dots"></div>
+        <div class="rp-thumb"></div>
+      </div>
+      <div class="rp-meta">
+        <span class="rp-readout"></span>
+        <fieldset class="rp-speed seg"><legend>빠르기</legend>
+          ${speeds.map((v) => `<label><input type="radio" name="${name}-speed" value="${v}"${v === 1 ? ' checked' : ''}><span>${v}×</span></label>`).join('')}
+        </fieldset>
+      </div>
+      <p class="rp-live sr-only" aria-live="polite"></p>`;
+    const $ = (s) => controls.querySelector(s);
+    const btnPlay = $('[data-rp="play"]'), track = $('.rp-track'), fill = $('.rp-fill'), thumb = $('.rp-thumb');
+    const dots = $('.rp-dots'), readout = $('.rp-readout'), live = $('.rp-live');
+
+    const idxAt = (p) => { for (let i = 0; i < ends.length; i++) if (p <= ends[i] + 1e-9) return i; return ends.length - 1; };
+    const startOf = (i) => (i > 0 ? ends[i - 1] : 0);
+    function state() {
+      const idx = idxAt(pos), s = startOf(idx), e = ends[idx];
+      return { pos, total, idx, scene: script.scenes[idx], local: e > s ? clamp01((pos - s) / (e - s)) : 1, playing, speed, reduced: reduced(), script };
+    }
+    function draw(announce) {
+      const st = state();
+      render(st);
+      const f = total ? pos / total : 0;
+      fill.style.width = `${f * 100}%`;
+      thumb.style.left = `${f * 100}%`;
+      track.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+      const text = `장면 ${st.idx + 1}/${script.scenes.length}: ${st.scene.label}`;
+      track.setAttribute('aria-valuetext', text);
+      readout.textContent = script.readout ? script.readout(st) : `장면 ${st.idx + 1}/${script.scenes.length}`;
+      const playHtml = playing ? `${ICON.pause}<span>멈춤</span>` : `${ICON.play}<span>재생</span>`;
+      if (btnPlay.innerHTML !== playHtml) btnPlay.innerHTML = playHtml;
+      btnPlay.setAttribute('aria-label', playing ? '멈춤 (Space 키)' : '재생 (Space 키)');
+      btnPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      dots.querySelectorAll('.rp-dot').forEach((d, i) => d.classList.toggle('is-past', ends[i] <= pos + 1e-9));
+      if (list) list.querySelectorAll('[data-scene]').forEach((li) => {
+        const on = Number(li.dataset.scene) === st.idx;
+        li.classList.toggle('is-current', on);
+        if (on) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      });
+      if (st.idx !== lastIdx) {
+        if (announce !== false && !playing) live.textContent = text;
+        const prev = lastIdx; lastIdx = st.idx;
+        if (onScene) onScene(st, prev);
+      }
+    }
+    function stopLoops() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0; }
+    function halt() { stopLoops(); playing = false; stopAt = null; }
+    function pause() { halt(); draw(); }
+    function setPos(p, announce) { pos = Math.min(total, Math.max(0, p)); draw(announce); }
+    function frame(ts) {
+      const dt = Math.min(0.1, (ts - lastTs) / 1000); lastTs = ts;
+      let p = pos + dt * script.rate * speed;
+      let done = false;
+      if (stopAt != null && p >= stopAt) { p = stopAt; done = true; }
+      if (p >= total) { p = total; done = true; }
+      pos = p;
+      if (done) { playing = false; stopAt = null; raf = 0; draw(); return; }
+      draw(false);
+      raf = requestAnimationFrame(frame);
+    }
+    // reduced motion: no in-between frames, hop from scene end to scene end
+    function hop() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      const target = atEnd ? ends[Math.min(i + 1, ends.length - 1)] : ends[i];
+      setPos(target);
+      if (stopAt != null && pos >= stopAt - 1e-9) return pause();
+      if (pos >= total - 1e-9) return pause();
+      timer = setTimeout(hop, 1400 / speed);
+    }
+    function run(to) {
+      stopLoops(); playing = true; stopAt = to;
+      if (reduced()) { draw(); timer = setTimeout(hop, 0); return; }
+      lastTs = performance.now(); draw(); raf = requestAnimationFrame(frame);
+    }
+    function play() { if (pos >= total - 1e-9) setPos(0, false); run(null); }
+    function toggle() { if (playing) pause(); else play(); }
+    function next() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      if (atEnd && i === ends.length - 1) return pause();
+      const target = atEnd ? ends[i + 1] : ends[i];
+      if (reduced()) { halt(); setPos(target); return; }
+      run(target);
+    }
+    function prev() {
+      halt();
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      setPos(atEnd ? (i > 0 ? ends[i - 1] : 0) : startOf(i));
+    }
+    function first() { halt(); setPos(0); }
+    function goToScene(i) { halt(); setPos(ends[Math.max(0, Math.min(i, ends.length - 1))]); }
+    function findScene(id) { return script.scenes.findIndex((s) => s.id === id); }
+    // scrub: fraction 0..1 of the whole script. Reduced motion snaps to the nearest scene end.
+    function scrubTo(f) {
+      halt();
+      let p = clamp01(f) * total;
+      if (reduced()) p = [0, ...ends].reduce((a, b) => (Math.abs(b - p) < Math.abs(a - p) ? b : a), 0);
+      setPos(p, false);
+    }
+
+    function buildList() {
+      if (list) list.innerHTML = script.scenes.map(listItem).join('');
+    }
+    function buildDots() {
+      dots.innerHTML = ends.map((e, i) => `<span class="rp-dot" style="left:${(e / total) * 100}%" title="${i + 1}. ${esc(script.scenes[i].label)}"></span>`).join('');
+    }
+    // keep: 'start' (pos 0), 'end' (whole run), or a scene index to land on
+    function load(nextScript, keep = 'start') {
+      halt();
+      script = nextScript; ends = script.scenes.map((s) => s.end); total = ends[ends.length - 1];
+      buildList(); buildDots(); lastIdx = -1;
+      if (keep === 'end') pos = total;
+      else if (typeof keep === 'number') pos = ends[Math.max(0, Math.min(keep, ends.length - 1))];
+      else pos = 0;
+      draw(false);
+    }
+
+    controls.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rp]');
+      if (!b) return;
+      ({ first, prev, play: toggle, next })[b.dataset.rp]();
+    });
+    controls.addEventListener('change', (e) => {
+      if (e.target.name === `${name}-speed`) { speed = Number(e.target.value); if (playing && !reduced()) lastTs = performance.now(); }
+    });
+    if (list) list.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-scene]');
+      if (li && e.target.closest('button')) goToScene(Number(li.dataset.scene));
+    });
+    const fromX = (x) => { const r = track.getBoundingClientRect(); return r.width ? (x - r.left) / r.width : 0; };
+    let dragging = false;
+    track.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      try { track.setPointerCapture(e.pointerId); } catch (_) { /* capture is optional */ }
+      scrubTo(fromX(e.clientX)); e.preventDefault(); track.focus();
+    });
+    track.addEventListener('pointermove', (e) => { if (dragging) scrubTo(fromX(e.clientX)); });
+    const endDrag = () => { if (dragging) { dragging = false; draw(); } };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'Home') { first(); e.preventDefault(); }
+      if (e.key === 'End') { goToScene(ends.length - 1); e.preventDefault(); }
+    });
+    if (keys) document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+      if (e.key === ' ' || e.code === 'Space') {
+        if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return; // the focused control acts on Space itself
+        toggle(); e.preventDefault();
+      } else if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    });
+    function fromHash() {
+      const id = decodeURIComponent((location.hash || '').slice(1));
+      if (!id) return false;
+      const i = findScene(id);
+      if (i >= 0) { goToScene(i); return true; }
+      return false;
+    }
+    if (rq && rq.addEventListener) rq.addEventListener('change', () => { if (playing) { stopLoops(); run(stopAt); } });
+
+    return {
+      load, play, pause, toggle, next, prev, first, goToScene, findScene, fromHash, scrubTo,
+      redraw: () => draw(false), state: () => state(), listItem,
+    };
+  }
+  return { mount, seg, easeOut, clamp01, listItem };
+})();
+/* viz:engine:end replay-engine */
+// ⑤ compare template: two lanes from MODEL.run(option, situation) on one ReplayEngine clock. Field reference: guide/compare.md.
+(() => {
+  const ST = DATA.stage;
+  const md = (t) => Viz.md(t);
+  const esc = Viz.esc;
+  const $ = (id) => document.getElementById(id);
+  const SIDES = ['L', 'R'];
+  const NAMES = ST.laneNames || ['왼쪽', '오른쪽'];
+  const UNIT = ST.unit || '초';
+  const SERIES = ST.series;
+  const OPTS = Object.fromEntries(ST.options.map((o, i) => [o.key, { ...o, color: `var(--s${(i % 6) + 1})` }]));
+  const SITS = (() => { const l = ST.situations; const f = l.find((s) => s.key === ST.situation) || l[0]; return [f, ...l.filter((s) => s !== f)]; })();
+  const SIT = Object.fromEntries(SITS.map((s) => [s.key, s]));
+  const plain = (t) => { const d = document.createElement('div'); d.innerHTML = md(t); return d.textContent.trim(); };
+  const MARK_LABEL = { ok: '성공', fail: '실패', giveup: '포기' };
+  const mk = (tone) => `<i class="mk mk-${tone}" role="img" aria-label="${MARK_LABEL[tone]}"></i>`;
+  const fill = (tpl, vars) => String(tpl ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  const state = { sit: SITS[0].key, L: ST.lanes[0], R: ST.lanes[1], range: ST.ranges[0].value, diff: false };
+
+  if (!MODEL || typeof MODEL.run !== 'function') throw new Error('compare: model.js에 MODEL.run(option, situation)이 있어야 해요');
+  const cache = new Map();
+  function runOf(sit, opt) {
+    const key = `${sit}:${opt}`;
+    if (!cache.has(key)) {
+      const r = MODEL.run(opt, sit);
+      const perSec = r.perSec || [];
+      cache.set(key, { ...r, perSec, horizon: r.horizon || perSec.length, marks: r.marks || [], metrics: r.metrics || {} });
+    }
+    return cache.get(key);
+  }
+
+  // ---- metrics and verdict text ----
+  const METRICS = ST.metrics;
+  const MDEF = Object.fromEntries(METRICS.map((m) => [m.key, m]));
+  const digitsOf = (v, def) => (def && def.digits != null ? def.digits : Number.isInteger(v) ? 0 : 1);
+  const fmtNum = (v, def) => (v == null || Number.isNaN(v) ? '—' : Number(v).toLocaleString('ko-KR', { minimumFractionDigits: digitsOf(v, def), maximumFractionDigits: digitsOf(v, def) }));
+  const fmtVal = (v, def) => (v == null ? '—' : `${fmtNum(v, def)}${def.unit || ''}`);
+  const nameOf = (def) => (def.names && def.names[state.sit]) || def.name;
+  const val = (side, k) => runOf(state.sit, state[side]).metrics[k];
+  function betterSide(k) {
+    const a = val('L', k), b = val('R', k), def = MDEF[k];
+    if (a == null || b == null || a === b) return null;
+    return (def && def.better === 'low') === (a < b) ? 'L' : 'R';
+  }
+  function josa(word, pair) {
+    const [a, b] = pair.split('/');
+    const c = String(word).trim().charCodeAt(String(word).trim().length - 1);
+    if (!(c >= 0xac00 && c <= 0xd7a3)) return b;
+    return (c - 0xac00) % 28 ? a : b;
+  }
+  function tagSides(tag) {
+    const has = SIDES.filter((s) => (OPTS[state[s]].tags || []).includes(tag));
+    return has.length === 1 ? { tag: has[0], untag: has[0] === 'L' ? 'R' : 'L' } : null;
+  }
+  function test(cond, ctx) {
+    const neg = cond.startsWith('!');
+    const c = neg ? cond.slice(1) : cond;
+    let r = false;
+    const [kind, arg, arg2] = c.split(':');
+    if (kind === 'same') r = state.L === state.R;
+    else if (kind === 'equal') r = arg.split(',').every((k) => val('L', k) === val('R', k));
+    else if (kind === 'differ') r = arg.split(',').some((k) => val('L', k) !== val('R', k));
+    else if (kind === 'situation') r = arg.split(',').includes(state.sit);
+    else if (kind === 'gap') { const [k, n] = arg.split('>'); const a = val('L', k), b = val('R', k); r = a != null && b != null && Math.abs(a - b) > Number(n); }
+    else if (kind === 'tag') { const t = tagSides(arg); r = !!t; if (t) ctx.tag = t; }
+    else if (kind === 'tagmore') { const t = tagSides(arg); r = !!t && val(t.tag, arg2) > val(t.untag, arg2); if (t) ctx.tag = t; }
+    return neg ? !r : r;
+  }
+  function say(tpl, ctx) {
+    return String(tpl).replace(/\{([\w.]+)(?:\|([^}]+))?\}/g, (m, expr, pair) => {
+      const p = expr.split('.');
+      let out = null;
+      const label = (side) => plain(OPTS[state[side]].label);
+      const sideOf = (who) => (who === 'L' || who === 'R' ? who : who === 'best' ? betterSide(p[1]) || 'L' : who === 'worse' ? ((betterSide(p[1]) || 'L') === 'L' ? 'R' : 'L') : who === 'tag' ? ctx.tag && ctx.tag.tag : who === 'untag' ? ctx.tag && ctx.tag.untag : null);
+      if (p[0] === 'sit') out = plain(SIT[state.sit].label);
+      else if (p[0] === 'name' && MDEF[p[1]]) out = plain(nameOf(MDEF[p[1]]));
+      else if (p[0] === 'gap' && MDEF[p[1]]) { const a = val('L', p[1]), b = val('R', p[1]); out = a == null || b == null ? '—' : fmtNum(Math.abs(a - b), MDEF[p[1]]); }
+      else {
+        const side = sideOf(p[0]);
+        if (!side) return m;
+        if (p.length === 1 || ((p[0] === 'best' || p[0] === 'worse') && p.length === 2)) out = label(side);
+        else { const k = p[1]; out = fmtNum(val(side, k), MDEF[k]); }
+      }
+      return pair ? `${out}${josa(out, pair)}` : out;
+    });
+  }
+  function rulesOut(rules, firstOnly) {
+    const out = [];
+    for (const r of rules || []) {
+      const ctx = {};
+      if ([].concat(r.if || []).every((c) => test(c, ctx))) { out.push(say(r.text, ctx)); if (firstOnly) break; }
+    }
+    return out;
+  }
+  function buildVerdict() {
+    $('cp-verdict').innerHTML = md(rulesOut(ST.verdict.line, true)[0] || '');
+    $('cp-notes').innerHTML = rulesOut(ST.verdict.notes).map((t) => `<li>${md(t)}</li>`).join('');
+  }
+  function buildMetrics() {
+    $('cp-metrics').innerHTML = METRICS.map((def) => {
+      const va = val('L', def.key), vb = val('R', def.key);
+      const mx = Math.max(Math.abs(va || 0), Math.abs(vb || 0)) || 1;
+      const win = betterSide(def.key);
+      const row = (side, v) => `<div class="bar-row"><span class="who">${md(NAMES[side === 'L' ? 0 : 1])}</span>
+<span class="bar-track"><span class="bar-fill" style="width:${(Math.abs(v || 0) / mx) * 100}%;background:${OPTS[state[side]].color}"></span></span>
+<span class="bar-val" data-metric="${esc(def.key)}" data-side="${side}" data-v="${v == null ? '' : v}">${fmtVal(v, def)}${win === side ? '<span class="better">✓ 더 나음</span>' : ''}${win == null ? '<span class="same">같음</span>' : ''}</span></div>`;
+      return `<div class="metric"><div class="metric-name">${md(nameOf(def))}<small>${md(def.note || (def.better === 'high' ? '많을수록 좋아요' : '적을수록 좋아요'))}</small></div><div class="bars">${row('L', va)}${row('R', vb)}</div></div>`;
+    }).join('');
+  }
+  function buildTable() {
+    const a = runOf(state.sit, state.L), b = runOf(state.sit, state.R);
+    let h = `<caption class="sr-only">${md(SERIES.title)}</caption><thead><tr><th scope="col">${esc(UNIT)}</th><th scope="col">${md(NAMES[0])} · ${md(OPTS[state.L].label)}</th><th scope="col">${md(NAMES[1])} · ${md(OPTS[state.R].label)}</th></tr></thead><tbody>`;
+    for (let s = 0; s < state.range; s++) h += `<tr><td>${s}–${s + 1}${esc(UNIT)}</td><td>${a.perSec[s] ?? 0}</td><td>${b.perSec[s] ?? 0}</td></tr>`;
+    $('cp-table').innerHTML = `${h}</tbody>`;
+  }
+
+  // ---- charts: static layers per (situation, options, range, width); the clock moves clip rects and the now-line ----
+  const widths = {};
+  const widthOf = (id) => Math.max(200, widths[id] || $(id).clientWidth || 480);
+  const PAD = { L: 36, R: 10 };
+  const X = (t, W) => PAD.L + (Math.min(t, state.range) / state.range) * (W - PAD.L - PAD.R);
+  const ROW_H = 5;
+  const tickStep = () => (state.range <= 20 ? 5 : state.range <= 60 ? 10 : 20);
+  function bandRect(d, W, top, bot) {
+    if (!d.band) return { g: '', w: 0, x0: 0 };
+    const x0 = X(d.band[0], W), x1 = X(d.band[1], W);
+    return { g: `<rect x="${x0}" y="${top}" width="${Math.max(0, x1 - x0)}" height="${bot - top}" fill="var(--band-alert)"/>`, w: x1 - x0, x0 };
+  }
+  function buildStrip(side) {
+    if (!ST.strip) return;
+    const id = `cp-strip-${side}`, W = widthOf(id), d = runOf(state.sit, state[side]);
+    const rows = d.rows || 0;
+    const H = rows * ROW_H + 22, top = 4, bot = top + rows * ROW_H;
+    let g = bandRect(d, W, top, bot).g;
+    for (let r = 0; r <= rows; r += 10) g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${top + r * ROW_H}" y2="${top + r * ROW_H}" stroke="var(--grid)" stroke-width="1"/>`;
+    const vars = { total: d.total ?? rows, rows, n: 1 };
+    g += `<text x="${PAD.L - 6}" y="${top + 8}" text-anchor="end">${esc(plain(fill(ST.strip.first || '1', vars)))}</text><text x="${PAD.L - 6}" y="${bot}" text-anchor="end">${esc(plain(fill(ST.strip.last || '{total}', vars)))}</text>`;
+    let marks = '';
+    for (const e of d.marks) {
+      if (e.t > state.range) continue;
+      const x = X(e.t, W), y = top + e.row * ROW_H + ROW_H / 2;
+      if (e.result === 'ok') marks += `<circle cx="${x.toFixed(1)}" cy="${y}" r="2.3" fill="var(--ok)"/>`;
+      else if (e.result === 'giveup') marks += `<rect x="${(x - 2.3).toFixed(1)}" y="${y - 2.3}" width="4.6" height="4.6" fill="var(--giveup)"/>`;
+      else marks += `<path d="M${(x - 2).toFixed(1)} ${y - 2}l4 4M${(x + 2).toFixed(1)} ${y - 2}l-4 4" stroke="var(--fail)" stroke-width="1.2"/>`;
+    }
+    let ax = '';
+    for (let t = 0; t <= state.range; t += tickStep()) ax += `<text x="${X(t, W)}" y="${H - 4}" text-anchor="middle">${t}${esc(UNIT)}</text>`;
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(plain(OPTS[state[side]].label))}: ${esc(plain(fill(ST.strip.caption || '', vars)))}">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${marks}</g>${ax}
+<line class="now" x1="0" x2="0" y1="${top - 2}" y2="${bot + 2}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+    $(`cp-strip-cap-${side}`).innerHTML = md(fill(ST.strip.caption || '', vars));
+  }
+  function niceMax(v) {
+    for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000]) if (v / s <= 4) return { max: Math.max(s, Math.ceil(v / s) * s), step: s };
+    const s = Math.pow(10, Math.ceil(Math.log10(v / 4)));
+    return { max: Math.ceil(v / s) * s, step: s };
+  }
+  function scaleY() {
+    const a = runOf(state.sit, state.L), b = runOf(state.sit, state.R);
+    return niceMax(Math.max(1, ...a.perSec.slice(0, state.range), ...b.perSec.slice(0, state.range), a.capacity || 0, b.capacity || 0));
+  }
+  function axesSvg(W, H, top, bot, ys, d) {
+    let g = '', over = '';
+    const band = bandRect(d, W, top, bot);
+    g += band.g;
+    if (band.g && SERIES.bandLabel && band.w > 54) over += `<text x="${band.x0 + 4}" y="${top + 12}" class="t-strong" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(plain(SERIES.bandLabel))}</text>`;
+    const Y = (v) => bot - (v / ys.max) * (bot - top);
+    for (let v = 0; v <= ys.max; v += ys.step) g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${PAD.L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    if (d.capacity != null) {
+      const cy = Y(d.capacity);
+      g += `<line x1="${PAD.L}" x2="${W - PAD.R}" y1="${cy}" y2="${cy}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      if (SERIES.capLabel) g += `<text x="${W - PAD.R}" y="${cy - 4}" text-anchor="end" class="t-strong" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${esc(plain(fill(SERIES.capLabel, { cap: d.capacity })))}</text>`;
+    }
+    for (let t = 0; t <= state.range; t += tickStep()) g += `<text x="${X(t, W)}" y="${H - 4}" text-anchor="middle">${t}${esc(UNIT)}</text>`;
+    return { g, Y, over };
+  }
+  function buildLoad(side) {
+    const id = `cp-load-${side}`, W = widthOf(id), d = runOf(state.sit, state[side]), ys = scaleY();
+    const H = 168, top = 8, bot = 146;
+    const { g, Y, over } = axesSvg(W, H, top, bot, ys, d);
+    const slot = (W - PAD.L - PAD.R) / state.range, bw = Math.max(1, Math.min(24, slot - 2));
+    let bars = '';
+    for (let s = 0; s < state.range; s++) {
+      const v = d.perSec[s];
+      if (!v) continue;
+      const x = PAD.L + s * slot + (slot - bw) / 2, y = Y(v), h = bot - y, r = Math.min(4, bw / 2, h);
+      bars += `<path d="M${x} ${bot}V${y + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${bot}z" fill="${OPTS[state[side]].color}"/>`;
+    }
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(plain(OPTS[state[side]].label))}: ${esc(plain(SERIES.title))}, 가장 큰 값 ${Math.max(0, ...d.perSec.slice(0, state.range))}">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${bars}</g>${over}
+<line class="now" x1="0" x2="0" y1="${top}" y2="${bot}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+  }
+  function stepPath(vals, W, Y) {
+    let p = `M${X(0, W)} ${Y(vals[0] || 0)}`;
+    for (let s = 0; s < state.range; s++) { p += `H${X(s + 1, W)}`; if (s + 1 < state.range) p += `V${Y(vals[s + 1] || 0)}`; }
+    return p;
+  }
+  function buildDiff() {
+    const id = 'cp-diff-chart', W = widthOf(id), a = runOf(state.sit, state.L), b = runOf(state.sit, state.R), ys = scaleY();
+    const H = 200, top = 8, bot = 178;
+    const { g, Y, over } = axesSvg(W, H, top, bot, ys, a);
+    let shade = '';
+    for (let s = 0; s < state.range; s++) {
+      const lo = Math.min(a.perSec[s] || 0, b.perSec[s] || 0), hi = Math.max(a.perSec[s] || 0, b.perSec[s] || 0);
+      if (hi > lo) shade += `<rect x="${X(s, W)}" y="${Y(hi)}" width="${X(s + 1, W) - X(s, W)}" height="${Y(lo) - Y(hi)}" fill="var(--muted)" opacity=".2"/>`;
+    }
+    const la = `<path d="${stepPath(a.perSec, W, Y)}" fill="none" stroke="${OPTS[state.L].color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const lb = `<path d="${stepPath(b.perSec, W, Y)}" fill="none" stroke="${OPTS[state.R].color}" stroke-width="2" stroke-dasharray="6 3" stroke-linejoin="round"/>`;
+    $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="두 줄의 ${esc(plain(SERIES.title))}를 겹친 그래프">
+<defs><clipPath id="clip-${id}"><rect class="clip" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+${g}<g clip-path="url(#clip-${id})">${shade}${la}${lb}</g>${over}
+<line class="now" x1="0" x2="0" y1="${top}" y2="${bot}" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+    $('cp-diff-legend').innerHTML = `<span><svg width="24" height="8" aria-hidden="true"><line x1="0" x2="24" y1="4" y2="4" stroke="${OPTS[state.L].color}" stroke-width="2"/></svg> ${md(NAMES[0])} · ${md(OPTS[state.L].label)}</span>
+<span><svg width="24" height="8" aria-hidden="true"><line x1="0" x2="24" y1="4" y2="4" stroke="${OPTS[state.R].color}" stroke-width="2" stroke-dasharray="6 3"/></svg> ${md(NAMES[1])} · ${md(OPTS[state.R].label)}</span>
+<span><span class="sw" style="background:var(--muted);opacity:.35"></span> 차이</span>`;
+  }
+  function buildLegend() {
+    const d = runOf(state.sit, state.L);
+    const L = ST.legend || {};
+    $('cp-legend-cap').innerHTML = d.capacity != null && SERIES.capLabel ? `<i class="k-line" aria-hidden="true"></i> ${md(fill(SERIES.capLabel, { cap: d.capacity }))}` : '';
+    $('cp-legend-band').innerHTML = d.band ? `<span class="sw k-band"></span> ${md(L.band || SERIES.bandLabel || '')}` : '';
+    $('cp-legend-cap').hidden = !$('cp-legend-cap').innerHTML;
+    $('cp-legend-band').hidden = !$('cp-legend-band').innerHTML;
+  }
+
+  // ---- clock: called by the engine on every frame ----
+  function cumAt(arr, tick, t) { return arr ? arr[Math.max(0, Math.min(arr.length - 1, Math.floor(t / tick + 1e-6)))] : 0; }
+  function moveClock(id, t, extra = 0) {
+    const svg = $(id) && $(id).querySelector('svg');
+    if (!svg) return;
+    const W = widthOf(id), x = X(t, W);
+    svg.querySelector('.clip').setAttribute('width', String(Math.max(0, x + extra)));
+    const now = svg.querySelector('.now');
+    now.setAttribute('x1', x); now.setAttribute('x2', x);
+  }
+  function render(st) {
+    const t = st.pos;
+    for (const side of SIDES) {
+      const d = runOf(state.sit, state[side]);
+      if (ST.strip) moveClock(`cp-strip-${side}`, t, 2.5);
+      moveClock(`cp-load-${side}`, t);
+      if (ST.counters && d.cum) {
+        const h = ST.counters.map((c) => `<span>${c.mark ? mk(c.mark) : ''}<span>${md(fill(c.text, { n: `**${cumAt(d.cum[c.key], d.cum.tick || 1, t).toLocaleString('ko-KR')}**` }))}</span></span>`).join('');
+        if ($(`cp-count-${side}`).innerHTML !== h) $(`cp-count-${side}`).innerHTML = h;
+      }
+    }
+    if (state.diff) moveClock('cp-diff-chart', t);
+  }
+  function scriptFor() {
+    const list = SIT[state.sit].scenes;
+    const base = SITS.slice(0, SITS.indexOf(SIT[state.sit])).reduce((n, s) => n + s.scenes.length, 0);
+    let last = 0;
+    return {
+      rate: state.range / (ST.playSeconds || 10),
+      scenes: list.map((s, i) => {
+        let end = s.end == null ? state.range : Math.min(s.end, state.range);
+        if (end <= last) end = last + 1e-6;
+        last = end;
+        return { id: `scene-${base + i + 1}`, label: plain(s.title), html: md(s.title), detail: s.text ? md(s.text) : '', end };
+      }),
+      readout: (st) => `${st.pos.toFixed(1)}${UNIT} / ${state.range}${UNIT} · 장면 ${st.idx + 1}/${list.length}`,
+    };
+  }
+  function rebuildCharts() {
+    for (const side of SIDES) {
+      buildStrip(side); buildLoad(side);
+      const d = runOf(state.sit, state[side]);
+      const later = d.perSec.slice(state.range).reduce((a, b) => a + b, 0);
+      $(`cp-beyond-${side}`).innerHTML = later && ST.strip && ST.strip.beyond ? md(fill(ST.strip.beyond, { range: state.range, n: later.toLocaleString('ko-KR') })) : '';
+    }
+    if (state.diff) buildDiff();
+  }
+  let engine = null;
+  function rebuild(keep) {
+    for (const side of SIDES) $(`cp-sw-${side}`).style.background = OPTS[state[side]].color;
+    $('cp-desc').innerHTML = SIT[state.sit].desc ? md(SIT[state.sit].desc) : '';
+    buildLegend(); rebuildCharts(); buildMetrics(); buildVerdict(); buildTable();
+    engine.load(scriptFor(), keep);
+  }
+  function setSituation(key, keep = 'end') {
+    state.sit = key;
+    const r = document.querySelector(`input[name="cp-sit"][value="${CSS.escape(key)}"]`);
+    if (r) r.checked = true;
+    rebuild(keep);
+  }
+  function setLane(side, key) { state[side] = key; $(`cp-opt-${side}`).value = key; rebuild('end'); }
+  function setDiff(on) {
+    state.diff = on;
+    $('cp-diff').setAttribute('aria-pressed', String(on));
+    $('cp-diff-panel').hidden = !on;
+    document.querySelectorAll('.chart.load, .load-cap').forEach((n) => { n.hidden = on; });
+    if (on) buildDiff();
+    engine.redraw();
+  }
+
+  // ---- wiring ----
+  engine = ReplayEngine.mount({ controls: $('cp-controls'), list: $('cp-scenes'), render });
+  for (const side of SIDES) $(`cp-opt-${side}`).addEventListener('change', (e) => setLane(side, e.target.value));
+  document.querySelectorAll('input[name="cp-sit"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setSituation(r.value); }));
+  document.querySelectorAll('input[name="cp-range"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { state.range = Number(r.value); rebuild('end'); } }));
+  $('cp-diff').addEventListener('click', () => setDiff(!state.diff));
+  rebuild('end');
+  function openFromHash() {
+    const n = Viz.sceneFromHash();
+    if (!n) return;
+    let k = n;
+    for (const s of SITS) {
+      if (k <= s.scenes.length) { if (s.key !== state.sit) setSituation(s.key, 'start'); engine.fromHash(); return; }
+      k -= s.scenes.length;
+    }
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+
+  // hover: per-second tooltip on bar charts, per-mark tooltip on strips
+  function hoverLoad(side, ev) {
+    const id = `cp-load-${side}`, r = $(id).getBoundingClientRect(), W = widthOf(id);
+    const t = ((ev.clientX - r.left - PAD.L) / (W - PAD.L - PAD.R)) * state.range;
+    if (t < 0 || t >= state.range) return Viz.chartTip.hide();
+    const s = Math.floor(t), d = runOf(state.sit, state[side]);
+    const L = ST.legend || {};
+    const split = d.okSec && d.failSec ? `<br>${mk('ok')} ${esc(plain(L.ok || '성공'))} ${d.okSec[s] ?? 0} · ${mk('fail')} ${esc(plain(L.fail || '실패'))} ${d.failSec[s] ?? 0}` : '';
+    Viz.chartTip.show(`<b>${esc(plain(OPTS[state[side]].label))}</b><br>${s}–${s + 1}${esc(UNIT)}: ${esc(plain(SERIES.name || SERIES.title))} ${d.perSec[s] ?? 0}${split}`, ev.clientX, ev.clientY);
+  }
+  function hoverStrip(side, ev) {
+    const id = `cp-strip-${side}`, r = $(id).getBoundingClientRect(), W = widthOf(id), d = runOf(state.sit, state[side]);
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    let best = null, bd = 64;
+    for (const e of d.marks) {
+      if (e.t > state.range || e.t > engine.state().pos + 1e-6) continue;
+      const dx = X(e.t, W) - mx, dy = 4 + e.row * ROW_H + ROW_H / 2 - my, dd = dx * dx + dy * dy;
+      if (dd < bd) { bd = dd; best = e; }
+    }
+    if (!best) return Viz.chartTip.hide();
+    Viz.chartTip.show(`${mk(best.result === 'ok' ? 'ok' : best.result === 'giveup' ? 'giveup' : 'fail')} ${esc(best.tip || `${best.t.toFixed(2)}${UNIT}`)}`, ev.clientX, ev.clientY);
+  }
+  for (const side of SIDES) {
+    $(`cp-load-${side}`).addEventListener('pointermove', (e) => hoverLoad(side, e));
+    $(`cp-load-${side}`).addEventListener('pointerleave', Viz.chartTip.hide);
+    if (ST.strip) {
+      $(`cp-strip-${side}`).addEventListener('pointermove', (e) => hoverStrip(side, e));
+      $(`cp-strip-${side}`).addEventListener('pointerleave', Viz.chartTip.hide);
+    }
+  }
+  if ('ResizeObserver' in window) {
+    const ids = ['cp-load-L', 'cp-load-R', 'cp-diff-chart', ...(ST.strip ? ['cp-strip-L', 'cp-strip-R'] : [])];
+    const ro = new ResizeObserver((ents) => {
+      let changed = false;
+      for (const en of ents) { const w = Math.round(en.contentRect.width); if (w && widths[en.target.id] !== w) { widths[en.target.id] = w; changed = true; } }
+      if (changed) { rebuildCharts(); engine.redraw(); }
+    });
+    ids.forEach((id) => ro.observe($(id)));
+  }
+
+  // the numbers on screen must equal MODEL.run for the current situation and lanes
+  Viz.addChecks(() => {
+    const rows = [];
+    for (const el of document.querySelectorAll('#cp-metrics .bar-val[data-metric]')) {
+      const k = el.dataset.metric, side = el.dataset.side;
+      const want = runOf(state.sit, state[side]).metrics[k];
+      rows.push({ name: `화면 지표 ${k} (${state.sit}, ${side} ${state[side]})`, want: want == null ? '—' : fmtVal(want, MDEF[k]), got: el.firstChild ? el.firstChild.textContent : '' });
+    }
+    const cells = [...document.querySelectorAll('#cp-table tbody tr')].map((tr) => [Number(tr.cells[1].textContent), Number(tr.cells[2].textContent)]);
+    rows.push({ name: `숫자 표 = MODEL.run().perSec (${state.sit}, 처음 ${state.range}${UNIT})`, want: SIDES.map((s) => runOf(state.sit, state[s]).perSec.slice(0, state.range).map((v) => v ?? 0)), got: [cells.map((c) => c[0]), cells.map((c) => c[1])] });
+    rows.push({ name: '결론 한 줄이 비지 않았어요', want: true, got: $('cp-verdict').textContent.trim().length > 0 });
+    return rows;
+  });
+  window.__compare = { engine, state, runOf, setSituation, setLane, setDiff, verdict: () => $('cp-verdict').textContent };
+})();
+</script>

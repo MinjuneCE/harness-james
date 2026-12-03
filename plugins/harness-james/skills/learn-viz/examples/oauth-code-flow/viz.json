@@ -1,0 +1,689 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "oauth-authorization-code",
+  "title": "OAuth 2.0 인가 코드 흐름",
+  "docTitle": "OAuth 인가 코드 흐름",
+  "format": "replay",
+  "reason": {
+    "kind": "auto",
+    "text": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요."
+  },
+  "definition": "OAuth는 비밀번호 없이 남의 자원을 빌려 쓰게 하는 규칙이에요. 이 흐름에서 앱은 사용자 동의로 [[auth-code]]를 얻고, 그 코드를 토큰으로 바꿔요.",
+  "learn": [
+    "앱이 비밀번호 없이 토큰을 얻기까지 누가 누구에게 무엇을 보내는지",
+    "[[auth-code]]는 브라우저로 받고 토큰은 뒤쪽 통로로 받는 까닭",
+    "[[pkce]](가로챈 코드를 못 쓰게 하는 확인 값)와 [[state]]가 각각 무엇을 막는지"
+  ],
+  "terms": {
+    "auth-code": {
+      "name": "인가 코드",
+      "def": "사용자가 동의했다는 표로 인가 서버가 주는 코드예요. 곧 쓸 수 없게 돼요. 표준은 길어도 10분을 권해요. 한 번만 써요."
+    },
+    "state": {
+      "name": "상태 값(state)",
+      "def": "앱이 흐름을 시작할 때 만든 무작위 값이에요. 돌아온 값이 같아야 다음으로 가요."
+    },
+    "pkce": {
+      "name": "PKCE",
+      "def": "앱이 비밀 값(`code_verifier`)의 해시만 먼저 보내요. 토큰을 받을 때 원래 값을 보여 줘요."
+    },
+    "csrf": {
+      "name": "CSRF",
+      "def": "다른 사이트가 꾸민 요청을 사용자 브라우저가 대신 보내게 하는 공격이에요."
+    },
+    "access-token": {
+      "name": "액세스 토큰",
+      "def": "자원 서버에 보여 주는 출입증이에요. 정해진 시간 동안만 써요."
+    },
+    "refresh-token": {
+      "name": "리프레시 토큰",
+      "def": "액세스 토큰이 끝나면 새 토큰을 받을 때 쓰는 값이에요."
+    },
+    "bearer": {
+      "name": "베어러 토큰(Bearer)",
+      "def": "가진 쪽이면 누구나 쓸 수 있는 토큰이에요. 그래서 새지 않게 지켜야 해요."
+    }
+  },
+  "recap": {
+    "core": [
+      "앱은 비밀번호 대신 [[auth-code]]를 받아요. 그 코드는 뒤쪽 통로에서 토큰으로 바꿔요.",
+      "[[state]]는 돌아온 응답이 앱이 시작한 흐름에서 왔는지 확인해요. 다르면 앱이 멈춰요.",
+      "[[pkce]]는 가로챈 코드를 못 쓰게 해요. 토큰 요청에 `code_verifier`가 있어야 해요."
+    ],
+    "myths": [
+      {
+        "claim": "인가 코드만 있으면 누구나 토큰을 받아요.",
+        "fix": "**PKCE를 쓰면 아니에요.** 토큰 요청에 `code_verifier`가 있어야 해요. 코드를 가로챈 쪽은 이 값을 몰라요."
+      },
+      {
+        "claim": "돌아온 state는 확인하지 않아도 괜찮아요.",
+        "fix": "**state나 PKCE로 꼭 막아야 해요.** 보안 권고 문서(RFC 9700)는 [[csrf]](다른 사이트가 꾸민 요청을 대신 보내게 하는 공격)를 꼭 막으라고 해요."
+      }
+    ],
+    "simplified": [
+      "값은 표준 문서(RFC 6749, RFC 7636, RFC 6750)의 예시 값이에요.",
+      "앱이 자기를 밝히는 값(`client_secret`)과 자원 서버가 토큰을 확인하는 방법은 그리지 않았어요.",
+      "리프레시 토큰으로 새 액세스 토큰을 받는 흐름은 그리지 않았어요.",
+      "네트워크 지연은 0이에요. 메시지가 움직이는 시간은 보여 주기용이에요."
+    ]
+  },
+  "sources": [
+    {
+      "label": "RFC 6749 §4.1, Authorization Code Grant",
+      "url": "https://www.rfc-editor.org/rfc/rfc6749#section-4.1"
+    },
+    {
+      "label": "RFC 7636, Proof Key for Code Exchange (PKCE)",
+      "url": "https://www.rfc-editor.org/rfc/rfc7636"
+    },
+    {
+      "label": "RFC 6750, Bearer Token Usage",
+      "url": "https://www.rfc-editor.org/rfc/rfc6750"
+    },
+    {
+      "label": "RFC 9700, Best Current Practice for OAuth 2.0 Security",
+      "url": "https://www.rfc-editor.org/rfc/rfc9700"
+    }
+  ],
+  "stage": {
+    "title": "다시 보기: 앱 로그인 한 번",
+    "actors": [
+      {
+        "id": "browser",
+        "name": "사용자 브라우저",
+        "role": "사람이 쓰는 창",
+        "icon": "browser",
+        "state": "대기",
+        "insideTitle": "브라우저가 아는 것",
+        "inside": [
+          {
+            "k": "주소창",
+            "v": "우리 앱 첫 화면"
+          }
+        ]
+      },
+      {
+        "id": "app",
+        "name": "우리 앱",
+        "role": "클라이언트",
+        "icon": "server",
+        "state": "대기",
+        "insideTitle": "우리 앱이 기억하는 것",
+        "inside": [
+          {
+            "k": "세션의 `state`",
+            "v": "아직 없음"
+          },
+          {
+            "k": "`code_verifier`",
+            "v": "아직 없음"
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "인가 서버",
+        "role": "로그인과 동의",
+        "icon": "lock",
+        "state": "대기",
+        "insideTitle": "인가 서버가 기억하는 것",
+        "inside": [
+          {
+            "k": "받은 `code_challenge`",
+            "v": "아직 없음"
+          },
+          {
+            "k": "낸 `code`",
+            "v": "아직 없음"
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "자원 서버",
+        "role": "사용자 정보",
+        "icon": "db",
+        "state": "대기",
+        "insideTitle": "자원 서버가 본 것",
+        "inside": [
+          {
+            "k": "받은 토큰",
+            "v": "아직 없음"
+          }
+        ]
+      }
+    ],
+    "wireRows": 5,
+    "calc": {
+      "title": "확인 값 계산",
+      "hint": "`S256` 방식",
+      "empty": "앱이 확인 값을 만들면 여기서 계산을 보여 줘요.",
+      "formula": [
+        {
+          "text": "code_challenge = ",
+          "part": "challenge"
+        },
+        {
+          "text": "BASE64URL(",
+          "part": "s256"
+        },
+        {
+          "text": "SHA256(",
+          "part": "s256"
+        },
+        {
+          "text": "code_verifier",
+          "part": "verifier"
+        },
+        {
+          "text": "))",
+          "part": "s256"
+        }
+      ]
+    },
+    "table": {
+      "title": "우리 앱이 가진 것",
+      "hint": "바뀐 칸이 빛나요",
+      "columns": [
+        "항목",
+        "값",
+        "상태"
+      ],
+      "empty": "아직 가진 것이 없어요. 재생 단추나 → 키를 눌러요."
+    },
+    "branchLabel": "갈림길",
+    "branches": [
+      {
+        "id": "main",
+        "label": "정상 흐름",
+        "steps": [
+          {
+            "title": "로그인 단추를 눌러요",
+            "from": "browser",
+            "to": "app",
+            "label": "로그인 클릭",
+            "text": "사용자가 우리 앱에서 '다른 계정으로 로그인' 단추를 눌러요.",
+            "states": {
+              "browser": "로그인 시작"
+            }
+          },
+          {
+            "title": "앱이 state와 확인 값을 만들어요",
+            "text": "앱이 [[state]]와 [[pkce]] 짝을 만들어요. `code_verifier`는 앱만 알아요. 밖으로는 `code_challenge`만 보내요.",
+            "calc": {
+              "lines": [
+                {
+                  "code": "state = xyz",
+                  "note": "한 번 쓰는 무작위 값"
+                },
+                {
+                  "code": "code_verifier = dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                  "note": "43~128자 무작위",
+                  "part": "verifier"
+                },
+                {
+                  "code": "SHA256(code_verifier) → BASE64URL",
+                  "note": "`S256` 방식",
+                  "part": "s256"
+                },
+                {
+                  "code": "code_challenge = E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "note": "밖으로 보낼 값",
+                  "part": "challenge",
+                  "total": true
+                }
+              ],
+              "hint": "앱 쪽 계산이에요."
+            },
+            "states": {
+              "app": "값 2개 보관"
+            },
+            "inside": {
+              "app": [
+                {
+                  "k": "세션의 `state`",
+                  "v": "`xyz`"
+                },
+                {
+                  "k": "`code_verifier`",
+                  "v": "`dBjftJeZ…` 밖으로 안 보내요"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "state",
+                "cells": [
+                  "`state`",
+                  "`xyz`",
+                  "세션에 둠"
+                ]
+              },
+              {
+                "key": "verifier",
+                "cells": [
+                  "`code_verifier`",
+                  "`dBjftJeZ…`",
+                  "앱만 알아요"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 브라우저를 인가 서버로 보내요",
+            "from": "app",
+            "to": "browser",
+            "label": "302 이동",
+            "text": "앱이 브라우저에게 인가 서버의 `/authorize` 주소로 가라고 해요. 주소에 요청 값을 담아요.",
+            "note": "`302 Location: /authorize?response_type=code&client_id=s6BhdRkqt3&…`",
+            "states": {
+              "browser": "인가 서버로 이동"
+            },
+            "inside": {
+              "browser": [
+                {
+                  "k": "주소창",
+                  "v": "인가 서버 `/authorize`"
+                }
+              ]
+            }
+          },
+          {
+            "title": "브라우저가 인가 요청을 전해요",
+            "from": "browser",
+            "to": "auth",
+            "label": "GET /authorize",
+            "text": "브라우저가 요청 값을 인가 서버에 그대로 전해요. `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge`가 들어 있어요.",
+            "note": "`GET /authorize?response_type=code&client_id=s6BhdRkqt3&redirect_uri=…/cb&scope=profile&state=xyz&code_challenge=E9Mel…&code_challenge_method=S256`",
+            "states": {
+              "auth": "요청 받음"
+            },
+            "inside": {
+              "auth": [
+                {
+                  "k": "받은 `code_challenge`",
+                  "v": "`E9Melhoa…`"
+                },
+                {
+                  "k": "받은 `redirect_uri`",
+                  "v": "`…/cb`"
+                }
+              ]
+            }
+          },
+          {
+            "title": "사용자가 로그인하고 동의해요",
+            "from": "auth",
+            "to": "browser",
+            "label": "로그인·동의 화면",
+            "reply": {
+              "label": "동의",
+              "tone": "ok"
+            },
+            "text": "인가 서버가 로그인 화면과 동의 화면을 보여 줘요. 사용자가 `profile` 범위를 앱에 허락해요. 비밀번호는 인가 서버만 받아요.",
+            "states": {
+              "browser": "동의함",
+              "auth": "사용자 확인"
+            }
+          },
+          {
+            "title": "인가 서버가 코드를 붙여 돌려보내요",
+            "from": "auth",
+            "to": "browser",
+            "label": "302 code·state",
+            "text": "인가 서버가 [[auth-code]]를 만들어요. 그 코드와 받은 `state`를 붙여 브라우저를 `redirect_uri`로 보내요.",
+            "note": "`302 Location: …/cb?code=SplxlOBeZQQYbYS6WxSbIA&state=xyz`",
+            "states": {
+              "auth": "코드 발급"
+            },
+            "inside": {
+              "auth": [
+                {
+                  "k": "낸 `code`",
+                  "v": "`SplxlOBe…` 10분 안에 한 번만"
+                },
+                {
+                  "k": "`code`를 쓴 횟수",
+                  "v": "0번"
+                }
+              ],
+              "browser": [
+                {
+                  "k": "주소창",
+                  "v": "우리 앱 `/cb`"
+                }
+              ]
+            }
+          },
+          {
+            "title": "앱이 코드와 state를 받아요",
+            "from": "browser",
+            "to": "app",
+            "label": "GET /cb",
+            "text": "브라우저가 앱의 `redirect_uri`로 와요. 앱이 `code`와 `state`를 받아요.",
+            "note": "`GET /cb?code=SplxlOBeZQQYbYS6WxSbIA&state=xyz`",
+            "states": {
+              "app": "코드 받음"
+            },
+            "rows": [
+              {
+                "key": "code",
+                "cells": [
+                  "`code`",
+                  "`SplxlOBe…`",
+                  "받음 · 아직 안 씀"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 state를 맞대 봐요",
+            "text": "앱이 세션에 둔 `state`와 돌아온 `state`를 맞대요. 둘이 같아요. 그래서 이 응답은 앱이 시작한 흐름에서 왔어요.",
+            "calc": {
+              "lines": [
+                {
+                  "code": "세션의 state  = xyz"
+                },
+                {
+                  "code": "돌아온 state  = xyz"
+                },
+                {
+                  "code": "같아요 → 다음으로",
+                  "total": true
+                }
+              ],
+              "hint": "앱 쪽 확인이에요."
+            },
+            "rows": [
+              {
+                "key": "state",
+                "cells": [
+                  null,
+                  null,
+                  "확인함 · 같아요"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 뒤쪽 통로로 토큰을 달라고 해요",
+            "from": "app",
+            "to": "auth",
+            "label": "POST /token",
+            "text": "앱이 브라우저를 거치지 않고 인가 서버에 직접 요청해요. `code`와 `code_verifier`를 함께 보내요.",
+            "note": "`POST /token  grant_type=authorization_code&code=SplxlOBe…&redirect_uri=…/cb&client_id=s6BhdRkqt3&code_verifier=dBjftJeZ…`",
+            "states": {
+              "app": "토큰 요청"
+            }
+          },
+          {
+            "title": "인가 서버가 코드와 확인 값을 봐요",
+            "text": "인가 서버가 코드를 처음 쓰는지 봐요. 그리고 `code_verifier`를 해시해 처음 받은 `code_challenge`와 맞대요.",
+            "calc": {
+              "lines": [
+                {
+                  "code": "code: 처음 써요 · 10분 안",
+                  "note": "한 번만 써요"
+                },
+                {
+                  "code": "redirect_uri: 처음과 같아요"
+                },
+                {
+                  "code": "SHA256(code_verifier) → BASE64URL",
+                  "part": "s256"
+                },
+                {
+                  "code": "= E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "part": "challenge"
+                },
+                {
+                  "code": "받아 둔 code_challenge와 같아요 → 토큰을 줘요",
+                  "total": true
+                }
+              ],
+              "hint": "인가 서버 쪽 계산이에요."
+            },
+            "states": {
+              "auth": "확인 · 같아요"
+            },
+            "inside": {
+              "auth": [
+                {
+                  "k": "`code`를 쓴 횟수",
+                  "v": "1번"
+                }
+              ]
+            }
+          },
+          {
+            "title": "인가 서버가 토큰을 줘요",
+            "from": "auth",
+            "to": "app",
+            "label": "200 토큰",
+            "tone": "ok",
+            "text": "인가 서버가 [[access-token]]과 [[refresh-token]]을 돌려줘요. `token_type`은 `Bearer`이고 `expires_in`은 3600초예요.",
+            "note": "`{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}`",
+            "states": {
+              "app": "토큰 보관",
+              "auth": "토큰 발급"
+            },
+            "rows": [
+              {
+                "key": "code",
+                "cells": [
+                  null,
+                  null,
+                  "썼어요 · 다시 못 써요"
+                ]
+              },
+              {
+                "key": "access",
+                "cells": [
+                  "액세스 토큰",
+                  "`2YotnFZF…`",
+                  "1시간 동안 써요"
+                ]
+              },
+              {
+                "key": "refresh",
+                "cells": [
+                  "리프레시 토큰",
+                  "`tGzv3JOk…`",
+                  "새 토큰을 받을 때 써요"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 토큰으로 사용자 정보를 받아요",
+            "from": "app",
+            "to": "api",
+            "label": "GET /me",
+            "reply": {
+              "label": "200 내 정보",
+              "tone": "ok"
+            },
+            "text": "앱이 `Authorization` 머리글에 [[bearer]] 꼴로 액세스 토큰을 담아요. 자원 서버가 토큰을 보고 사용자 정보를 줘요.",
+            "note": "`Authorization: Bearer 2YotnFZFEjr1zCsicMWpAA` → `200`",
+            "states": {
+              "api": "토큰 확인 · 200",
+              "app": "로그인 끝"
+            },
+            "inside": {
+              "api": [
+                {
+                  "k": "받은 토큰",
+                  "v": "`2YotnFZF…` 유효해요"
+                }
+              ]
+            },
+            "outcome": {
+              "tone": "ok",
+              "text": "로그인 끝: 앱이 비밀번호 없이 사용자 정보를 받았어요."
+            }
+          }
+        ]
+      },
+      {
+        "id": "csrf",
+        "label": "state가 다르면?",
+        "fork": {
+          "from": "main",
+          "after": 2
+        },
+        "steps": [
+          {
+            "title": "남이 만든 주소로 돌아와요",
+            "from": "browser",
+            "to": "app",
+            "label": "GET /cb (남의 코드)",
+            "text": "공격자가 자기 코드를 담은 주소를 사용자에게 열게 해요. 이 주소의 `state`는 `abc`예요.",
+            "note": "`GET /cb?code=공격자의_코드&state=abc`",
+            "states": {
+              "app": "코드 받음"
+            },
+            "rows": [
+              {
+                "key": "code",
+                "cells": [
+                  "`code`",
+                  "공격자의 값",
+                  "받음 · 아직 안 씀"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 state를 맞대 봐요",
+            "text": "세션의 `state`는 `xyz`인데 돌아온 값은 `abc`예요. 둘이 달라요.",
+            "calc": {
+              "lines": [
+                {
+                  "code": "세션의 state  = xyz"
+                },
+                {
+                  "code": "돌아온 state  = abc"
+                },
+                {
+                  "code": "달라요 → 멈춤",
+                  "total": true
+                }
+              ],
+              "hint": "앱 쪽 확인이에요."
+            },
+            "rows": [
+              {
+                "key": "state",
+                "cells": [
+                  null,
+                  null,
+                  "확인함 · 달라요"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "앱이 멈춰요",
+            "text": "앱이 이 코드를 버리고 토큰을 요청하지 않아요. 그래서 사용자가 공격자의 계정으로 로그인하는 일을 막아요. 이 공격을 [[csrf]]라고 해요.",
+            "note": "앱이 오류 화면을 보여 줘요. 인가 서버에는 아무것도 보내지 않아요.",
+            "states": {
+              "app": "멈춤 · 오류 화면"
+            },
+            "rows": [
+              {
+                "key": "code",
+                "cells": [
+                  null,
+                  null,
+                  "버림"
+                ]
+              }
+            ],
+            "outcome": {
+              "tone": "fail",
+              "text": "멈춤: `state`가 달라서 코드를 버려요. 토큰 요청은 없어요."
+            }
+          }
+        ]
+      },
+      {
+        "id": "reuse",
+        "label": "코드를 다시 쓰면?",
+        "fork": {
+          "from": "main",
+          "after": 11
+        },
+        "steps": [
+          {
+            "title": "같은 코드로 다시 토큰을 달라고 해요",
+            "from": "app",
+            "to": "auth",
+            "label": "POST /token (같은 코드)",
+            "text": "누군가 이미 쓴 `code`로 다시 토큰을 달라고 해요. 예를 들어 코드를 가로챈 쪽이에요.",
+            "note": "`POST /token  grant_type=authorization_code&code=SplxlOBe…`",
+            "states": {
+              "app": "다시 요청"
+            }
+          },
+          {
+            "title": "인가 서버가 쓴 횟수를 봐요",
+            "text": "이 코드는 이미 1번 썼어요. 인가 서버가 요청을 거절해요.",
+            "calc": {
+              "lines": [
+                {
+                  "code": "code: 이미 1번 썼어요",
+                  "note": "한 번만 써요"
+                },
+                {
+                  "code": "→ 거절해요"
+                },
+                {
+                  "code": "이 code로 낸 토큰도 되도록 취소해요",
+                  "total": true
+                }
+              ],
+              "hint": "인가 서버 쪽 확인이에요."
+            },
+            "states": {
+              "auth": "거절"
+            },
+            "inside": {
+              "auth": [
+                {
+                  "k": "`code`를 쓴 횟수",
+                  "v": "2번째 요청 · 거절"
+                }
+              ]
+            }
+          },
+          {
+            "title": "인가 서버가 오류를 돌려줘요",
+            "from": "auth",
+            "to": "app",
+            "label": "400 invalid_grant",
+            "tone": "fail",
+            "text": "인가 서버가 `invalid_grant` 오류로 거절해요. 표준 문서는 이 코드로 낸 토큰을 되도록 모두 취소하라고 해요.",
+            "note": "`400 {\"error\":\"invalid_grant\"}`",
+            "states": {
+              "auth": "거절 · 토큰 취소"
+            },
+            "rows": [
+              {
+                "key": "access",
+                "cells": [
+                  null,
+                  null,
+                  "서버가 취소할 수 있어요"
+                ]
+              }
+            ],
+            "outcome": {
+              "tone": "fail",
+              "text": "거절: `invalid_grant`. 서버는 앞서 낸 토큰도 취소할 수 있어요."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

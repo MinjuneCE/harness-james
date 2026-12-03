@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OAuth 인가 코드 흐름</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* ③ replay: play panel (cast + message wire + box + caption + time axis + controls) | side (calc, state table, script) */
+.rp-board { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .rp-board { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.rp-side { display: grid; gap: 16px; min-width: 0; }
+.rp-main { display: grid; gap: 14px; }
+.branch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.branch-row .lbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.rp-cast { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
+.actor { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 10px 4px; border-radius: var(--r); border: 1px solid var(--border); background: var(--sunk); cursor: pointer; text-align: center; min-width: 0; }
+.actor:hover { border-color: var(--muted); }
+.actor[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.actor svg { width: 30px; height: 30px; }
+.actor svg .body { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; }
+.actor svg .led { fill: var(--muted); }
+.actor-name { font-weight: 700; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.actor-role { font-size: 12px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+.actor-state { margin-top: 4px; font-size: 12px; line-height: 1.35; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); max-width: 100%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actor-more { font-size: 11px; color: var(--accent); }
+@media (max-width: 480px) { .actor-name { font-size: 13px; } .actor { padding: 8px 2px; } }
+
+.rp-wire { position: relative; min-width: 0; }
+.rp-wire svg { display: block; width: 100%; overflow: hidden; }
+.rp-wire text { font-family: var(--font); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-wire .lbl-now { fill: var(--text); font-weight: 600; }
+.rp-wire .pill-t { fill: var(--text); font-size: 12px; font-weight: 700; }
+
+.inside { padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--accent); background: var(--surface); display: grid; gap: 6px; font-size: 14px; }
+.inside h3 { font-size: 14px; }
+.inside dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.inside dt { color: var(--muted); }
+.inside dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.meter { display: grid; gap: 6px; min-height: 64px; padding: 10px 12px; border-radius: var(--r); background: var(--sunk); border: 1px solid var(--border); align-content: center; }
+.meter-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; }
+.meter-top b { font-variant-numeric: tabular-nums; }
+.meter-track { position: relative; height: 14px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+.meter-band { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px 0 0 3px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pol) 30%, transparent) 0 4px, transparent 4px 8px); }
+.meter-fill { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 0 4px 4px 0; background: var(--pol); }
+.meter-mark { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--text); }
+.meter-pick { position: absolute; top: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.meter-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter-note { font-size: 14px; overflow-wrap: anywhere; }
+.meter-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+.meter-key i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.meter-key .k-band { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pol) 40%, transparent) 0 3px, transparent 3px 6px); border: 1px solid var(--border); }
+.meter-key .k-fill { background: var(--pol); }
+.meter-key .k-pick { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.meter-key .k-mark { width: 0; height: 12px; border-left: 2px dashed var(--text); border-radius: 0; }
+
+.caption { font-size: 15px; min-height: 3.2em; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface); }
+.caption strong { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+.axis { position: relative; min-width: 0; }
+.axis svg { display: block; width: 100%; height: 104px; overflow: hidden; }
+.axis text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.axis .num-lbl { fill: var(--text); font-weight: 600; }
+.axis-note { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.axis-note span { display: inline-flex; align-items: center; gap: 4px; }
+.axis-note .k-adv { display: inline-block; width: 14px; height: 6px; border-radius: 3px; background: var(--pol); }
+.axis-note .k-now { display: inline-block; width: 2px; height: 12px; background: var(--accent); }
+.axis-note .k-base { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed var(--muted); }
+.outcome { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--border); font-weight: 600; }
+
+.formula { font-family: var(--mono); font-size: 14px; line-height: 1.7; padding: 10px 12px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.formula code { background: none; border: 0; padding: 0; font-size: inherit; }
+.formula .tk { border-radius: 4px; padding: 1px 0; transition: background-color .3s var(--ease), color .3s var(--ease); }
+.formula .tk.is-hot { background: var(--glow); color: var(--text); box-shadow: 0 0 0 2px var(--glow); }
+.formula .tk.is-off { text-decoration: line-through; color: var(--muted); }
+.calc-lines { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.calc-lines:empty { display: none; }
+.calc-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 3px 8px; border-radius: 6px; transition: opacity .3s var(--ease); }
+.calc-lines li code { font-size: 13px; overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.calc-lines li span { font-size: 12px; color: var(--muted); }
+.calc-lines li.is-wait { opacity: 0; }
+.calc-lines li.is-hot { background: var(--glow); }
+.calc-lines.is-past li { opacity: .6; }
+.calc-lines li.is-total { border-top: 1px dashed var(--border); border-radius: 0; margin-top: 2px; padding-top: 6px; }
+.calc-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+.tablewrap { overflow-x: auto; }
+table.status { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.status th { text-align: right; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+table.status th:first-child, table.status td:first-child { text-align: left; }
+table.status td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--grid); }
+table.status td.is-new { animation: rp-glow .6s ease-out; }
+table.status .empty td { text-align: left; color: var(--muted); }
+@keyframes rp-glow { from { background: var(--glow); box-shadow: inset 0 0 0 2px var(--accent); } to { background: transparent; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { table.status td.is-new { animation: none; background: var(--glow); } }
+.script-panel .rp-list li p { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="replay"><b>형식 ③</b> 단계 재생형</span>
+<span class="reason" id="viz-reason" data-kind="auto">과정을 다루는 개념이라 단계 재생형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">OAuth 2.0 인가 코드 흐름</h1>
+<p class="lead" id="viz-definition">OAuth는 비밀번호 없이 남의 자원을 빌려 쓰게 하는 규칙이에요. 이 흐름에서 앱은 사용자 동의로 <span class="term" data-term="auth-code" tabindex="0">인가 코드</span>를 얻고, 그 코드를 토큰으로 바꿔요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>앱이 비밀번호 없이 토큰을 얻기까지 누가 누구에게 무엇을 보내는지</li><li><span class="term" data-term="auth-code" tabindex="0">인가 코드</span>는 브라우저로 받고 토큰은 뒤쪽 통로로 받는 까닭</li><li><span class="term" data-term="pkce" tabindex="0">PKCE</span>(가로챈 코드를 못 쓰게 하는 확인 값)와 <span class="term" data-term="state" tabindex="0">상태 값(state)</span>가 각각 무엇을 막는지</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<div class="rp-board">
+<section class="panel rp-main" aria-labelledby="rp-stage-h">
+<div class="panel-title"><h2 id="rp-stage-h">다시 보기: 앱 로그인 한 번</h2><div class="branch-row"><span class="lbl" id="rp-branch-lbl">갈림길</span>
+<fieldset class="seg" id="rp-branch" aria-labelledby="rp-branch-lbl"><legend>갈림길</legend>
+<label><input type="radio" name="rp-branch" value="main" checked><span>정상 흐름</span></label><label><input type="radio" name="rp-branch" value="csrf"><span>state가 다르면?</span></label><label><input type="radio" name="rp-branch" value="reuse"><span>코드를 다시 쓰면?</span></label>
+</fieldset></div></div>
+<div class="rp-cast" style="--cols:4">
+<button type="button" class="actor" id="rp-actor-0" data-actor="browser" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="body" x="3" y="5" width="26" height="22" rx="3"/><path class="body" d="M3 11h26" fill="none"/><circle class="led" cx="7" cy="8" r="1.1"/><circle class="led" cx="10.5" cy="8" r="1.1"/></svg>
+<span class="actor-name">사용자 브라우저</span><span class="actor-role">사람이 쓰는 창</span>
+<span class="actor-state" data-state="browser">대기</span><span class="actor-more">속 보기</span></button>
+<button type="button" class="actor" id="rp-actor-1" data-actor="app" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="body" x="5" y="4" width="22" height="10" rx="2"/><rect class="body" x="5" y="18" width="22" height="10" rx="2"/><circle class="led" cx="10" cy="9" r="1.6"/><circle class="led" cx="10" cy="23" r="1.6"/></svg>
+<span class="actor-name">우리 앱</span><span class="actor-role">클라이언트</span>
+<span class="actor-state" data-state="app">대기</span><span class="actor-more">속 보기</span></button>
+<button type="button" class="actor" id="rp-actor-2" data-actor="auth" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="body" x="6" y="14" width="20" height="15" rx="3"/><path class="body" d="M10 14v-4a6 6 0 0 1 12 0v4" fill="none"/><circle class="led" cx="16" cy="21" r="2"/></svg>
+<span class="actor-name">인가 서버</span><span class="actor-role">로그인과 동의</span>
+<span class="actor-state" data-state="auth">대기</span><span class="actor-more">속 보기</span></button>
+<button type="button" class="actor" id="rp-actor-3" data-actor="api" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse class="body" cx="16" cy="7" rx="11" ry="4"/><path class="body" d="M5 7v18c0 2.2 4.9 4 11 4s11-1.8 11-4V7"/><path class="body" d="M5 16c0 2.2 4.9 4 11 4s11-1.8 11-4" fill="none"/></svg>
+<span class="actor-name">자원 서버</span><span class="actor-role">사용자 정보</span>
+<span class="actor-state" data-state="api">대기</span><span class="actor-more">속 보기</span></button>
+</div>
+<div class="inside" id="rp-inside" hidden></div>
+<div class="rp-wire" id="rp-wire" aria-hidden="true"></div>
+<div class="meter" id="rp-box" hidden></div>
+<p class="caption" id="rp-caption" aria-live="polite"><strong>장면 1 · 로그인 단추를 눌러요</strong>사용자가 우리 앱에서 &#39;다른 계정으로 로그인&#39; 단추를 눌러요.</p>
+<div class="axis" id="rp-axis" hidden></div>
+<div class="outcome" id="rp-outcome" hidden></div>
+<div id="rp-controls"></div>
+<p class="keys">키보드: <kbd>Space</kbd> 재생·멈춤 · <kbd>←</kbd> <kbd>→</kbd> 한 칸 · 시간 막대는 끌어서 옮겨요</p>
+</section>
+<div class="rp-side">
+<section class="panel" aria-labelledby="rp-calc-h">
+<div class="panel-title"><h2 id="rp-calc-h">확인 값 계산</h2><span class="hint"><code>S256</code> 방식</span></div>
+<div class="formula"><code id="rp-formula"><span class="tk" data-part="challenge">code_challenge = </span><span class="tk" data-part="s256">BASE64URL(</span><span class="tk" data-part="s256">SHA256(</span><span class="tk" data-part="verifier">code_verifier</span><span class="tk" data-part="s256">))</span></code></div>
+<ol class="calc-lines" id="rp-calc-lines"></ol>
+<p class="calc-hint" id="rp-calc-hint">앱이 확인 값을 만들면 여기서 계산을 보여 줘요.</p>
+</section>
+<section class="panel" aria-labelledby="rp-table-h">
+<div class="panel-title"><h2 id="rp-table-h">우리 앱이 가진 것</h2><span class="hint">바뀐 칸이 빛나요</span></div>
+<div class="tablewrap"><table class="status" id="rp-table"><thead><tr><th scope="col">항목</th><th scope="col">값</th><th scope="col">상태</th></tr></thead>
+<tbody><tr class="empty"><td colspan="3">아직 가진 것이 없어요. 재생 단추나 → 키를 눌러요.</td></tr></tbody></table></div>
+</section>
+<section class="panel script-panel" aria-labelledby="rp-script-h">
+<div class="panel-title"><h2 id="rp-script-h">대본</h2><span class="hint">누르면 그 장면으로 가요</span></div>
+<ol class="scenes rp-list" id="rp-scenes"><li id="scene-1" data-scene="0"><button type="button" class="rp-scene"><span class="rp-num">1</span><span class="rp-label">로그인 단추를 눌러요</span></button><p>사용자가 우리 앱에서 &#39;다른 계정으로 로그인&#39; 단추를 눌러요.</p></li><li id="scene-2" data-scene="1"><button type="button" class="rp-scene"><span class="rp-num">2</span><span class="rp-label">앱이 state와 확인 값을 만들어요</span></button><p>앱이 <span class="term" data-term="state" tabindex="0">상태 값(state)</span>와 <span class="term" data-term="pkce" tabindex="0">PKCE</span> 짝을 만들어요. <code>code_verifier</code>는 앱만 알아요. 밖으로는 <code>code_challenge</code>만 보내요.</p></li><li id="scene-3" data-scene="2"><button type="button" class="rp-scene"><span class="rp-num">3</span><span class="rp-label">앱이 브라우저를 인가 서버로 보내요</span></button><p>앱이 브라우저에게 인가 서버의 <code>/authorize</code> 주소로 가라고 해요. 주소에 요청 값을 담아요.</p></li><li id="scene-4" data-scene="3"><button type="button" class="rp-scene"><span class="rp-num">4</span><span class="rp-label">브라우저가 인가 요청을 전해요</span></button><p>브라우저가 요청 값을 인가 서버에 그대로 전해요. <code>client_id</code>, <code>redirect_uri</code>, <code>scope</code>, <code>state</code>, <code>code_challenge</code>가 들어 있어요.</p></li><li id="scene-5" data-scene="4"><button type="button" class="rp-scene"><span class="rp-num">5</span><span class="rp-label">사용자가 로그인하고 동의해요</span></button><p>인가 서버가 로그인 화면과 동의 화면을 보여 줘요. 사용자가 <code>profile</code> 범위를 앱에 허락해요. 비밀번호는 인가 서버만 받아요.</p></li><li id="scene-6" data-scene="5"><button type="button" class="rp-scene"><span class="rp-num">6</span><span class="rp-label">인가 서버가 코드를 붙여 돌려보내요</span></button><p>인가 서버가 <span class="term" data-term="auth-code" tabindex="0">인가 코드</span>를 만들어요. 그 코드와 받은 <code>state</code>를 붙여 브라우저를 <code>redirect_uri</code>로 보내요.</p></li><li id="scene-7" data-scene="6"><button type="button" class="rp-scene"><span class="rp-num">7</span><span class="rp-label">앱이 코드와 state를 받아요</span></button><p>브라우저가 앱의 <code>redirect_uri</code>로 와요. 앱이 <code>code</code>와 <code>state</code>를 받아요.</p></li><li id="scene-8" data-scene="7"><button type="button" class="rp-scene"><span class="rp-num">8</span><span class="rp-label">앱이 state를 맞대 봐요</span></button><p>앱이 세션에 둔 <code>state</code>와 돌아온 <code>state</code>를 맞대요. 둘이 같아요. 그래서 이 응답은 앱이 시작한 흐름에서 왔어요.</p></li><li id="scene-9" data-scene="8"><button type="button" class="rp-scene"><span class="rp-num">9</span><span class="rp-label">앱이 뒤쪽 통로로 토큰을 달라고 해요</span></button><p>앱이 브라우저를 거치지 않고 인가 서버에 직접 요청해요. <code>code</code>와 <code>code_verifier</code>를 함께 보내요.</p></li><li id="scene-10" data-scene="9"><button type="button" class="rp-scene"><span class="rp-num">10</span><span class="rp-label">인가 서버가 코드와 확인 값을 봐요</span></button><p>인가 서버가 코드를 처음 쓰는지 봐요. 그리고 <code>code_verifier</code>를 해시해 처음 받은 <code>code_challenge</code>와 맞대요.</p></li><li id="scene-11" data-scene="10"><button type="button" class="rp-scene"><span class="rp-num">11</span><span class="rp-label">인가 서버가 토큰을 줘요</span></button><p>인가 서버가 <span class="term" data-term="access-token" tabindex="0">액세스 토큰</span>과 <span class="term" data-term="refresh-token" tabindex="0">리프레시 토큰</span>을 돌려줘요. <code>token_type</code>은 <code>Bearer</code>이고 <code>expires_in</code>은 3600초예요.</p></li><li id="scene-12" data-scene="11"><button type="button" class="rp-scene"><span class="rp-num">12</span><span class="rp-label">앱이 토큰으로 사용자 정보를 받아요</span></button><p>앱이 <code>Authorization</code> 머리글에 <span class="term" data-term="bearer" tabindex="0">베어러 토큰(Bearer)</span> 꼴로 액세스 토큰을 담아요. 자원 서버가 토큰을 보고 사용자 정보를 줘요.</p></li></ol>
+</section>
+</div>
+</div>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>앱은 비밀번호 대신 <span class="term" data-term="auth-code" tabindex="0">인가 코드</span>를 받아요. 그 코드는 뒤쪽 통로에서 토큰으로 바꿔요.</li><li><span class="term" data-term="state" tabindex="0">상태 값(state)</span>는 돌아온 응답이 앱이 시작한 흐름에서 왔는지 확인해요. 다르면 앱이 멈춰요.</li><li><span class="term" data-term="pkce" tabindex="0">PKCE</span>는 가로챈 코드를 못 쓰게 해요. 토큰 요청에 <code>code_verifier</code>가 있어야 해요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ 인가 코드만 있으면 누구나 토큰을 받아요.</span><br><span class="fix"><strong>PKCE를 쓰면 아니에요.</strong> 토큰 요청에 <code>code_verifier</code>가 있어야 해요. 코드를 가로챈 쪽은 이 값을 몰라요.</span></p><p><span class="no">✕ 돌아온 state는 확인하지 않아도 괜찮아요.</span><br><span class="fix"><strong>state나 PKCE로 꼭 막아야 해요.</strong> 보안 권고 문서(RFC 9700)는 <span class="term" data-term="csrf" tabindex="0">CSRF</span>(다른 사이트가 꾸민 요청을 대신 보내게 하는 공격)를 꼭 막으라고 해요.</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>값은 표준 문서(RFC 6749, RFC 7636, RFC 6750)의 예시 값이에요.</li><li>앱이 자기를 밝히는 값(<code>client_secret</code>)과 자원 서버가 토큰을 확인하는 방법은 그리지 않았어요.</li><li>리프레시 토큰으로 새 액세스 토큰을 받는 흐름은 그리지 않았어요.</li><li>네트워크 지연은 0이에요. 메시지가 움직이는 시간은 보여 주기용이에요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="auth-code" tabindex="0">인가 코드</span></li><li><span class="term" data-term="state" tabindex="0">상태 값(state)</span></li><li><span class="term" data-term="pkce" tabindex="0">PKCE</span></li><li><span class="term" data-term="csrf" tabindex="0">CSRF</span></li><li><span class="term" data-term="access-token" tabindex="0">액세스 토큰</span></li><li><span class="term" data-term="refresh-token" tabindex="0">리프레시 토큰</span></li><li><span class="term" data-term="bearer" tabindex="0">베어러 토큰(Bearer)</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.1" target="_blank" rel="noopener">RFC 6749 §4.1, Authorization Code Grant</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc7636" target="_blank" rel="noopener">RFC 7636, Proof Key for Code Exchange (PKCE)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6750" target="_blank" rel="noopener">RFC 6750, Bearer Token Usage</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9700" target="_blank" rel="noopener">RFC 9700, Best Current Practice for OAuth 2.0 Security</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz OAuth 2.0 인가 코드 흐름">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz OAuth 2.0 인가 코드 흐름</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"oauth-authorization-code","title":"OAuth 2.0 인가 코드 흐름","docTitle":"OAuth 인가 코드 흐름","format":"replay","reason":{"kind":"auto","text":"과정을 다루는 개념이라 단계 재생형으로 보여 줘요."},"definition":"OAuth는 비밀번호 없이 남의 자원을 빌려 쓰게 하는 규칙이에요. 이 흐름에서 앱은 사용자 동의로 [[auth-code]]를 얻고, 그 코드를 토큰으로 바꿔요.","learn":["앱이 비밀번호 없이 토큰을 얻기까지 누가 누구에게 무엇을 보내는지","[[auth-code]]는 브라우저로 받고 토큰은 뒤쪽 통로로 받는 까닭","[[pkce]](가로챈 코드를 못 쓰게 하는 확인 값)와 [[state]]가 각각 무엇을 막는지"],"terms":{"auth-code":{"name":"인가 코드","def":"사용자가 동의했다는 표로 인가 서버가 주는 코드예요. 곧 쓸 수 없게 돼요. 표준은 길어도 10분을 권해요. 한 번만 써요."},"state":{"name":"상태 값(state)","def":"앱이 흐름을 시작할 때 만든 무작위 값이에요. 돌아온 값이 같아야 다음으로 가요."},"pkce":{"name":"PKCE","def":"앱이 비밀 값(`code_verifier`)의 해시만 먼저 보내요. 토큰을 받을 때 원래 값을 보여 줘요."},"csrf":{"name":"CSRF","def":"다른 사이트가 꾸민 요청을 사용자 브라우저가 대신 보내게 하는 공격이에요."},"access-token":{"name":"액세스 토큰","def":"자원 서버에 보여 주는 출입증이에요. 정해진 시간 동안만 써요."},"refresh-token":{"name":"리프레시 토큰","def":"액세스 토큰이 끝나면 새 토큰을 받을 때 쓰는 값이에요."},"bearer":{"name":"베어러 토큰(Bearer)","def":"가진 쪽이면 누구나 쓸 수 있는 토큰이에요. 그래서 새지 않게 지켜야 해요."}},"recap":{"core":["앱은 비밀번호 대신 [[auth-code]]를 받아요. 그 코드는 뒤쪽 통로에서 토큰으로 바꿔요.","[[state]]는 돌아온 응답이 앱이 시작한 흐름에서 왔는지 확인해요. 다르면 앱이 멈춰요.","[[pkce]]는 가로챈 코드를 못 쓰게 해요. 토큰 요청에 `code_verifier`가 있어야 해요."],"myths":[{"claim":"인가 코드만 있으면 누구나 토큰을 받아요.","fix":"**PKCE를 쓰면 아니에요.** 토큰 요청에 `code_verifier`가 있어야 해요. 코드를 가로챈 쪽은 이 값을 몰라요."},{"claim":"돌아온 state는 확인하지 않아도 괜찮아요.","fix":"**state나 PKCE로 꼭 막아야 해요.** 보안 권고 문서(RFC 9700)는 [[csrf]](다른 사이트가 꾸민 요청을 대신 보내게 하는 공격)를 꼭 막으라고 해요."}],"simplified":["값은 표준 문서(RFC 6749, RFC 7636, RFC 6750)의 예시 값이에요.","앱이 자기를 밝히는 값(`client_secret`)과 자원 서버가 토큰을 확인하는 방법은 그리지 않았어요.","리프레시 토큰으로 새 액세스 토큰을 받는 흐름은 그리지 않았어요.","네트워크 지연은 0이에요. 메시지가 움직이는 시간은 보여 주기용이에요."]},"sources":[{"label":"RFC 6749 §4.1, Authorization Code Grant","url":"https://www.rfc-editor.org/rfc/rfc6749#section-4.1"},{"label":"RFC 7636, Proof Key for Code Exchange (PKCE)","url":"https://www.rfc-editor.org/rfc/rfc7636"},{"label":"RFC 6750, Bearer Token Usage","url":"https://www.rfc-editor.org/rfc/rfc6750"},{"label":"RFC 9700, Best Current Practice for OAuth 2.0 Security","url":"https://www.rfc-editor.org/rfc/rfc9700"}],"stage":{"title":"다시 보기: 앱 로그인 한 번","actors":[{"id":"browser","name":"사용자 브라우저","role":"사람이 쓰는 창","icon":"browser","state":"대기","insideTitle":"브라우저가 아는 것","inside":[{"k":"주소창","v":"우리 앱 첫 화면"}]},{"id":"app","name":"우리 앱","role":"클라이언트","icon":"server","state":"대기","insideTitle":"우리 앱이 기억하는 것","inside":[{"k":"세션의 `state`","v":"아직 없음"},{"k":"`code_verifier`","v":"아직 없음"}]},{"id":"auth","name":"인가 서버","role":"로그인과 동의","icon":"lock","state":"대기","insideTitle":"인가 서버가 기억하는 것","inside":[{"k":"받은 `code_challenge`","v":"아직 없음"},{"k":"낸 `code`","v":"아직 없음"}]},{"id":"api","name":"자원 서버","role":"사용자 정보","icon":"db","state":"대기","insideTitle":"자원 서버가 본 것","inside":[{"k":"받은 토큰","v":"아직 없음"}]}],"wireRows":5,"calc":{"title":"확인 값 계산","hint":"`S256` 방식","empty":"앱이 확인 값을 만들면 여기서 계산을 보여 줘요.","formula":[{"text":"code_challenge = ","part":"challenge"},{"text":"BASE64URL(","part":"s256"},{"text":"SHA256(","part":"s256"},{"text":"code_verifier","part":"verifier"},{"text":"))","part":"s256"}]},"table":{"title":"우리 앱이 가진 것","hint":"바뀐 칸이 빛나요","columns":["항목","값","상태"],"empty":"아직 가진 것이 없어요. 재생 단추나 → 키를 눌러요."},"branchLabel":"갈림길","branches":[{"id":"main","label":"정상 흐름","steps":[{"title":"로그인 단추를 눌러요","from":"browser","to":"app","label":"로그인 클릭","text":"사용자가 우리 앱에서 '다른 계정으로 로그인' 단추를 눌러요.","states":{"browser":"로그인 시작"}},{"title":"앱이 state와 확인 값을 만들어요","text":"앱이 [[state]]와 [[pkce]] 짝을 만들어요. `code_verifier`는 앱만 알아요. 밖으로는 `code_challenge`만 보내요.","calc":{"lines":[{"code":"state = xyz","note":"한 번 쓰는 무작위 값"},{"code":"code_verifier = dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk","note":"43~128자 무작위","part":"verifier"},{"code":"SHA256(code_verifier) → BASE64URL","note":"`S256` 방식","part":"s256"},{"code":"code_challenge = E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM","note":"밖으로 보낼 값","part":"challenge","total":true}],"hint":"앱 쪽 계산이에요."},"states":{"app":"값 2개 보관"},"inside":{"app":[{"k":"세션의 `state`","v":"`xyz`"},{"k":"`code_verifier`","v":"`dBjftJeZ…` 밖으로 안 보내요"}]},"rows":[{"key":"state","cells":["`state`","`xyz`","세션에 둠"]},{"key":"verifier","cells":["`code_verifier`","`dBjftJeZ…`","앱만 알아요"]}]},{"title":"앱이 브라우저를 인가 서버로 보내요","from":"app","to":"browser","label":"302 이동","text":"앱이 브라우저에게 인가 서버의 `/authorize` 주소로 가라고 해요. 주소에 요청 값을 담아요.","note":"`302 Location: /authorize?response_type=code\u0026client_id=s6BhdRkqt3\u0026…`","states":{"browser":"인가 서버로 이동"},"inside":{"browser":[{"k":"주소창","v":"인가 서버 `/authorize`"}]}},{"title":"브라우저가 인가 요청을 전해요","from":"browser","to":"auth","label":"GET /authorize","text":"브라우저가 요청 값을 인가 서버에 그대로 전해요. `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge`가 들어 있어요.","note":"`GET /authorize?response_type=code\u0026client_id=s6BhdRkqt3\u0026redirect_uri=…/cb\u0026scope=profile\u0026state=xyz\u0026code_challenge=E9Mel…\u0026code_challenge_method=S256`","states":{"auth":"요청 받음"},"inside":{"auth":[{"k":"받은 `code_challenge`","v":"`E9Melhoa…`"},{"k":"받은 `redirect_uri`","v":"`…/cb`"}]}},{"title":"사용자가 로그인하고 동의해요","from":"auth","to":"browser","label":"로그인·동의 화면","reply":{"label":"동의","tone":"ok"},"text":"인가 서버가 로그인 화면과 동의 화면을 보여 줘요. 사용자가 `profile` 범위를 앱에 허락해요. 비밀번호는 인가 서버만 받아요.","states":{"browser":"동의함","auth":"사용자 확인"}},{"title":"인가 서버가 코드를 붙여 돌려보내요","from":"auth","to":"browser","label":"302 code·state","text":"인가 서버가 [[auth-code]]를 만들어요. 그 코드와 받은 `state`를 붙여 브라우저를 `redirect_uri`로 보내요.","note":"`302 Location: …/cb?code=SplxlOBeZQQYbYS6WxSbIA\u0026state=xyz`","states":{"auth":"코드 발급"},"inside":{"auth":[{"k":"낸 `code`","v":"`SplxlOBe…` 10분 안에 한 번만"},{"k":"`code`를 쓴 횟수","v":"0번"}],"browser":[{"k":"주소창","v":"우리 앱 `/cb`"}]}},{"title":"앱이 코드와 state를 받아요","from":"browser","to":"app","label":"GET /cb","text":"브라우저가 앱의 `redirect_uri`로 와요. 앱이 `code`와 `state`를 받아요.","note":"`GET /cb?code=SplxlOBeZQQYbYS6WxSbIA\u0026state=xyz`","states":{"app":"코드 받음"},"rows":[{"key":"code","cells":["`code`","`SplxlOBe…`","받음 · 아직 안 씀"]}]},{"title":"앱이 state를 맞대 봐요","text":"앱이 세션에 둔 `state`와 돌아온 `state`를 맞대요. 둘이 같아요. 그래서 이 응답은 앱이 시작한 흐름에서 왔어요.","calc":{"lines":[{"code":"세션의 state  = xyz"},{"code":"돌아온 state  = xyz"},{"code":"같아요 → 다음으로","total":true}],"hint":"앱 쪽 확인이에요."},"rows":[{"key":"state","cells":[null,null,"확인함 · 같아요"]}]},{"title":"앱이 뒤쪽 통로로 토큰을 달라고 해요","from":"app","to":"auth","label":"POST /token","text":"앱이 브라우저를 거치지 않고 인가 서버에 직접 요청해요. `code`와 `code_verifier`를 함께 보내요.","note":"`POST /token  grant_type=authorization_code\u0026code=SplxlOBe…\u0026redirect_uri=…/cb\u0026client_id=s6BhdRkqt3\u0026code_verifier=dBjftJeZ…`","states":{"app":"토큰 요청"}},{"title":"인가 서버가 코드와 확인 값을 봐요","text":"인가 서버가 코드를 처음 쓰는지 봐요. 그리고 `code_verifier`를 해시해 처음 받은 `code_challenge`와 맞대요.","calc":{"lines":[{"code":"code: 처음 써요 · 10분 안","note":"한 번만 써요"},{"code":"redirect_uri: 처음과 같아요"},{"code":"SHA256(code_verifier) → BASE64URL","part":"s256"},{"code":"= E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM","part":"challenge"},{"code":"받아 둔 code_challenge와 같아요 → 토큰을 줘요","total":true}],"hint":"인가 서버 쪽 계산이에요."},"states":{"auth":"확인 · 같아요"},"inside":{"auth":[{"k":"`code`를 쓴 횟수","v":"1번"}]}},{"title":"인가 서버가 토큰을 줘요","from":"auth","to":"app","label":"200 토큰","tone":"ok","text":"인가 서버가 [[access-token]]과 [[refresh-token]]을 돌려줘요. `token_type`은 `Bearer`이고 `expires_in`은 3600초예요.","note":"`{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}`","states":{"app":"토큰 보관","auth":"토큰 발급"},"rows":[{"key":"code","cells":[null,null,"썼어요 · 다시 못 써요"]},{"key":"access","cells":["액세스 토큰","`2YotnFZF…`","1시간 동안 써요"]},{"key":"refresh","cells":["리프레시 토큰","`tGzv3JOk…`","새 토큰을 받을 때 써요"]}]},{"title":"앱이 토큰으로 사용자 정보를 받아요","from":"app","to":"api","label":"GET /me","reply":{"label":"200 내 정보","tone":"ok"},"text":"앱이 `Authorization` 머리글에 [[bearer]] 꼴로 액세스 토큰을 담아요. 자원 서버가 토큰을 보고 사용자 정보를 줘요.","note":"`Authorization: Bearer 2YotnFZFEjr1zCsicMWpAA` → `200`","states":{"api":"토큰 확인 · 200","app":"로그인 끝"},"inside":{"api":[{"k":"받은 토큰","v":"`2YotnFZF…` 유효해요"}]},"outcome":{"tone":"ok","text":"로그인 끝: 앱이 비밀번호 없이 사용자 정보를 받았어요."}}]},{"id":"csrf","label":"state가 다르면?","fork":{"from":"main","after":2},"steps":[{"title":"남이 만든 주소로 돌아와요","from":"browser","to":"app","label":"GET /cb (남의 코드)","text":"공격자가 자기 코드를 담은 주소를 사용자에게 열게 해요. 이 주소의 `state`는 `abc`예요.","note":"`GET /cb?code=공격자의_코드\u0026state=abc`","states":{"app":"코드 받음"},"rows":[{"key":"code","cells":["`code`","공격자의 값","받음 · 아직 안 씀"]}]},{"title":"앱이 state를 맞대 봐요","text":"세션의 `state`는 `xyz`인데 돌아온 값은 `abc`예요. 둘이 달라요.","calc":{"lines":[{"code":"세션의 state  = xyz"},{"code":"돌아온 state  = abc"},{"code":"달라요 → 멈춤","total":true}],"hint":"앱 쪽 확인이에요."},"rows":[{"key":"state","cells":[null,null,"확인함 · 달라요"]}]},{"title":"앱이 멈춰요","text":"앱이 이 코드를 버리고 토큰을 요청하지 않아요. 그래서 사용자가 공격자의 계정으로 로그인하는 일을 막아요. 이 공격을 [[csrf]]라고 해요.","note":"앱이 오류 화면을 보여 줘요. 인가 서버에는 아무것도 보내지 않아요.","states":{"app":"멈춤 · 오류 화면"},"rows":[{"key":"code","cells":[null,null,"버림"]}],"outcome":{"tone":"fail","text":"멈춤: `state`가 달라서 코드를 버려요. 토큰 요청은 없어요."}}]},{"id":"reuse","label":"코드를 다시 쓰면?","fork":{"from":"main","after":11},"steps":[{"title":"같은 코드로 다시 토큰을 달라고 해요","from":"app","to":"auth","label":"POST /token (같은 코드)","text":"누군가 이미 쓴 `code`로 다시 토큰을 달라고 해요. 예를 들어 코드를 가로챈 쪽이에요.","note":"`POST /token  grant_type=authorization_code\u0026code=SplxlOBe…`","states":{"app":"다시 요청"}},{"title":"인가 서버가 쓴 횟수를 봐요","text":"이 코드는 이미 1번 썼어요. 인가 서버가 요청을 거절해요.","calc":{"lines":[{"code":"code: 이미 1번 썼어요","note":"한 번만 써요"},{"code":"→ 거절해요"},{"code":"이 code로 낸 토큰도 되도록 취소해요","total":true}],"hint":"인가 서버 쪽 확인이에요."},"states":{"auth":"거절"},"inside":{"auth":[{"k":"`code`를 쓴 횟수","v":"2번째 요청 · 거절"}]}},{"title":"인가 서버가 오류를 돌려줘요","from":"auth","to":"app","label":"400 invalid_grant","tone":"fail","text":"인가 서버가 `invalid_grant` 오류로 거절해요. 표준 문서는 이 코드로 낸 토큰을 되도록 모두 취소하라고 해요.","note":"`400 {\"error\":\"invalid_grant\"}`","states":{"auth":"거절 · 토큰 취소"},"rows":[{"key":"access","cells":[null,null,"서버가 취소할 수 있어요"]}],"outcome":{"tone":"fail","text":"거절: `invalid_grant`. 서버는 앞서 낸 토큰도 취소할 수 있어요."}}]}]}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"로그인 단추를 눌러요"},{"id":"scene-2","title":"앱이 state와 확인 값을 만들어요"},{"id":"scene-3","title":"앱이 브라우저를 인가 서버로 보내요"},{"id":"scene-4","title":"브라우저가 인가 요청을 전해요"},{"id":"scene-5","title":"사용자가 로그인하고 동의해요"},{"id":"scene-6","title":"인가 서버가 코드를 붙여 돌려보내요"},{"id":"scene-7","title":"앱이 코드와 state를 받아요"},{"id":"scene-8","title":"앱이 state를 맞대 봐요"},{"id":"scene-9","title":"앱이 뒤쪽 통로로 토큰을 달라고 해요"},{"id":"scene-10","title":"인가 서버가 코드와 확인 값을 봐요"},{"id":"scene-11","title":"인가 서버가 토큰을 줘요"},{"id":"scene-12","title":"앱이 토큰으로 사용자 정보를 받아요"},{"id":"scene-13","title":"남이 만든 주소로 돌아와요","branch":"state가 다르면?"},{"id":"scene-14","title":"앱이 state를 맞대 봐요","branch":"state가 다르면?"},{"id":"scene-15","title":"앱이 멈춰요","branch":"state가 다르면?"},{"id":"scene-16","title":"같은 코드로 다시 토큰을 달라고 해요","branch":"코드를 다시 쓰면?"},{"id":"scene-17","title":"인가 서버가 쓴 횟수를 봐요","branch":"코드를 다시 쓰면?"},{"id":"scene-18","title":"인가 서버가 오류를 돌려줘요","branch":"코드를 다시 쓰면?"}]</script>
+<script>
+// PKCE S256 check: code_challenge = BASE64URL(SHA256(code_verifier)) with the RFC 7636 Appendix B example values.
+const MODEL = {
+  sha256(text) {
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    const bytes = [];
+    for (const ch of unescape(encodeURIComponent(text))) bytes.push(ch.charCodeAt(0));
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const W = new Array(64);
+    for (let off = 0; off < bytes.length; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = (bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3];
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+    }
+    const out = [];
+    for (const v of H) out.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff);
+    return out;
+  },
+  base64url(bytes) {
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      s += A[(n >> 18) & 63] + A[(n >> 12) & 63];
+      if (i + 1 < bytes.length) s += A[(n >> 6) & 63];
+      if (i + 2 < bytes.length) s += A[n & 63];
+    }
+    return s;
+  },
+  challenge(verifier) { return MODEL.base64url(MODEL.sha256(verifier)); },
+  example: { verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM' },
+  checks() {
+    const hex = (b) => b.map((x) => x.toString(16).padStart(2, '0')).join('');
+    return [
+      { name: 'SHA-256("abc") 표준 시험 값', want: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', got: hex(MODEL.sha256('abc')) },
+      { name: 'RFC 7636 부록 B: S256(code_verifier) = code_challenge', want: MODEL.example.challenge, got: MODEL.challenge(MODEL.example.verifier) },
+      { name: '다른 code_verifier로는 같은 값이 안 나와요', want: false, got: MODEL.challenge(`${MODEL.example.verifier}x`) === MODEL.example.challenge },
+      { name: 'code_verifier 길이는 43~128자', want: true, got: MODEL.example.verifier.length >= 43 && MODEL.example.verifier.length <= 128 },
+    ];
+  },
+};
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+/* viz:engine:start replay-engine */
+// Replay engine shared by the replay (③) and compare (⑤) templates. It knows nothing about any concept.
+// A script is { scenes: [{ id, label, html?, detail?, end }], rate, readout? }.
+//   label  plain text (screen reader, dot title)   html  list label markup (defaults to escaped label)
+//   detail markup under the list label              end   scene end on the script clock (strictly increasing)
+// Scene i spans (end[i-1], end[i]]; its resting state is its end. The engine owns play/pause, step, scrub,
+// speed, keyboard (Space, ←, →, Home, End), the scene list ids and #scene-N hashes. No autoplay.
+const ReplayEngine = (() => {
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+  // eased progress of a sub-motion that runs from a to b inside a scene's local 0..1
+  const seg = (p, a, b) => easeOut((p - a) / (b - a));
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  const ICON = {
+    first: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM14 3v10L5 8z"/></svg>',
+    prev: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg>',
+    next: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg>',
+    play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',
+  };
+  // control styles travel with the engine so both templates draw the same bar
+  const CSS = `
+.rp { display: grid; gap: 10px; }
+.rp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px; }
+.rp-btn:hover { border-color: var(--muted); }
+.rp-btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.rp-play { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; min-width: 88px; justify-content: center; }
+@media (max-width: 480px) { .rp-buttons { gap: 4px; } .rp-btn { padding: 6px 9px; gap: 4px; } .rp-play { min-width: 0; } }
+.rp-track { position: relative; height: 30px; cursor: pointer; touch-action: none; margin-inline: 8px; }
+.rp-rail { position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.rp-fill { height: 100%; width: 0; background: var(--accent); }
+.rp-dots { position: absolute; inset: 0; pointer-events: none; }
+.rp-dot { position: absolute; top: 10px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.rp-dot.is-past { border-color: var(--accent); background: var(--accent); }
+.rp-thumb { position: absolute; top: 6px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.25); pointer-events: none; }
+.rp-track:focus-visible { outline-offset: 4px; }
+.rp-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rp-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rp-list li { border-radius: 8px; padding: 6px 8px; border: 1px solid transparent; scroll-margin-top: 16px; }
+.rp-list li.is-current { background: var(--sunk); border-color: var(--border); }
+.rp-list li p { margin: 2px 0 0 30px; font-size: 13px; color: var(--muted); }
+.rp-scene { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.rp-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--border); color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-current .rp-num { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.rp-label { font-weight: 600; font-size: 14px; }
+.rp-list li:target { outline: 2px solid var(--accent); }`;
+  function injectCss() {
+    if (typeof document === 'undefined' || document.getElementById('rp-engine-css')) return;
+    const el = document.createElement('style');
+    el.id = 'rp-engine-css';
+    el.textContent = CSS;
+    document.head.appendChild(el);
+  }
+  let uid = 0;
+
+  function listItem(s, i) {
+    return `<li id="${esc(s.id)}" data-scene="${i}"><button type="button" class="rp-scene"><span class="rp-num">${i + 1}</span><span class="rp-label">${s.html ?? esc(s.label)}</span></button>${s.detail ? `<p>${s.detail}</p>` : ''}</li>`;
+  }
+
+  function mount({ controls, list, render, reducedQuery, keys = true, speeds = [0.5, 1, 2], onScene }) {
+    injectCss();
+    const name = `rp${++uid}`;
+    const rq = reducedQuery !== undefined ? reducedQuery : (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
+    let script = null, ends = [], total = 1, pos = 0, playing = false, speed = 1, stopAt = null;
+    let raf = 0, timer = 0, lastTs = 0, lastIdx = -1;
+    const reduced = () => !!(rq && rq.matches);
+
+    controls.classList.add('rp');
+    controls.innerHTML = `
+      <div class="rp-buttons" role="group" aria-label="재생 조작">
+        <button type="button" class="rp-btn" data-rp="first" aria-label="처음으로">${ICON.first}<span>처음</span></button>
+        <button type="button" class="rp-btn" data-rp="prev" aria-label="한 칸 뒤로 (← 키)">${ICON.prev}<span>한 칸</span></button>
+        <button type="button" class="rp-btn rp-play" data-rp="play" aria-label="재생 (Space 키)" aria-pressed="false">${ICON.play}<span>재생</span></button>
+        <button type="button" class="rp-btn" data-rp="next" aria-label="한 칸 앞으로 (→ 키)"><span>한 칸</span>${ICON.next}</button>
+      </div>
+      <div class="rp-track" role="slider" tabindex="0" aria-label="재생 위치. 끌어서 옮겨요" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rp-rail"><div class="rp-fill"></div></div>
+        <div class="rp-dots"></div>
+        <div class="rp-thumb"></div>
+      </div>
+      <div class="rp-meta">
+        <span class="rp-readout"></span>
+        <fieldset class="rp-speed seg"><legend>빠르기</legend>
+          ${speeds.map((v) => `<label><input type="radio" name="${name}-speed" value="${v}"${v === 1 ? ' checked' : ''}><span>${v}×</span></label>`).join('')}
+        </fieldset>
+      </div>
+      <p class="rp-live sr-only" aria-live="polite"></p>`;
+    const $ = (s) => controls.querySelector(s);
+    const btnPlay = $('[data-rp="play"]'), track = $('.rp-track'), fill = $('.rp-fill'), thumb = $('.rp-thumb');
+    const dots = $('.rp-dots'), readout = $('.rp-readout'), live = $('.rp-live');
+
+    const idxAt = (p) => { for (let i = 0; i < ends.length; i++) if (p <= ends[i] + 1e-9) return i; return ends.length - 1; };
+    const startOf = (i) => (i > 0 ? ends[i - 1] : 0);
+    function state() {
+      const idx = idxAt(pos), s = startOf(idx), e = ends[idx];
+      return { pos, total, idx, scene: script.scenes[idx], local: e > s ? clamp01((pos - s) / (e - s)) : 1, playing, speed, reduced: reduced(), script };
+    }
+    function draw(announce) {
+      const st = state();
+      render(st);
+      const f = total ? pos / total : 0;
+      fill.style.width = `${f * 100}%`;
+      thumb.style.left = `${f * 100}%`;
+      track.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+      const text = `장면 ${st.idx + 1}/${script.scenes.length}: ${st.scene.label}`;
+      track.setAttribute('aria-valuetext', text);
+      readout.textContent = script.readout ? script.readout(st) : `장면 ${st.idx + 1}/${script.scenes.length}`;
+      const playHtml = playing ? `${ICON.pause}<span>멈춤</span>` : `${ICON.play}<span>재생</span>`;
+      if (btnPlay.innerHTML !== playHtml) btnPlay.innerHTML = playHtml;
+      btnPlay.setAttribute('aria-label', playing ? '멈춤 (Space 키)' : '재생 (Space 키)');
+      btnPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      dots.querySelectorAll('.rp-dot').forEach((d, i) => d.classList.toggle('is-past', ends[i] <= pos + 1e-9));
+      if (list) list.querySelectorAll('[data-scene]').forEach((li) => {
+        const on = Number(li.dataset.scene) === st.idx;
+        li.classList.toggle('is-current', on);
+        if (on) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      });
+      if (st.idx !== lastIdx) {
+        if (announce !== false && !playing) live.textContent = text;
+        const prev = lastIdx; lastIdx = st.idx;
+        if (onScene) onScene(st, prev);
+      }
+    }
+    function stopLoops() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0; }
+    function halt() { stopLoops(); playing = false; stopAt = null; }
+    function pause() { halt(); draw(); }
+    function setPos(p, announce) { pos = Math.min(total, Math.max(0, p)); draw(announce); }
+    function frame(ts) {
+      const dt = Math.min(0.1, (ts - lastTs) / 1000); lastTs = ts;
+      let p = pos + dt * script.rate * speed;
+      let done = false;
+      if (stopAt != null && p >= stopAt) { p = stopAt; done = true; }
+      if (p >= total) { p = total; done = true; }
+      pos = p;
+      if (done) { playing = false; stopAt = null; raf = 0; draw(); return; }
+      draw(false);
+      raf = requestAnimationFrame(frame);
+    }
+    // reduced motion: no in-between frames, hop from scene end to scene end
+    function hop() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      const target = atEnd ? ends[Math.min(i + 1, ends.length - 1)] : ends[i];
+      setPos(target);
+      if (stopAt != null && pos >= stopAt - 1e-9) return pause();
+      if (pos >= total - 1e-9) return pause();
+      timer = setTimeout(hop, 1400 / speed);
+    }
+    function run(to) {
+      stopLoops(); playing = true; stopAt = to;
+      if (reduced()) { draw(); timer = setTimeout(hop, 0); return; }
+      lastTs = performance.now(); draw(); raf = requestAnimationFrame(frame);
+    }
+    function play() { if (pos >= total - 1e-9) setPos(0, false); run(null); }
+    function toggle() { if (playing) pause(); else play(); }
+    function next() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      if (atEnd && i === ends.length - 1) return pause();
+      const target = atEnd ? ends[i + 1] : ends[i];
+      if (reduced()) { halt(); setPos(target); return; }
+      run(target);
+    }
+    function prev() {
+      halt();
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      setPos(atEnd ? (i > 0 ? ends[i - 1] : 0) : startOf(i));
+    }
+    function first() { halt(); setPos(0); }
+    function goToScene(i) { halt(); setPos(ends[Math.max(0, Math.min(i, ends.length - 1))]); }
+    function findScene(id) { return script.scenes.findIndex((s) => s.id === id); }
+    // scrub: fraction 0..1 of the whole script. Reduced motion snaps to the nearest scene end.
+    function scrubTo(f) {
+      halt();
+      let p = clamp01(f) * total;
+      if (reduced()) p = [0, ...ends].reduce((a, b) => (Math.abs(b - p) < Math.abs(a - p) ? b : a), 0);
+      setPos(p, false);
+    }
+
+    function buildList() {
+      if (list) list.innerHTML = script.scenes.map(listItem).join('');
+    }
+    function buildDots() {
+      dots.innerHTML = ends.map((e, i) => `<span class="rp-dot" style="left:${(e / total) * 100}%" title="${i + 1}. ${esc(script.scenes[i].label)}"></span>`).join('');
+    }
+    // keep: 'start' (pos 0), 'end' (whole run), or a scene index to land on
+    function load(nextScript, keep = 'start') {
+      halt();
+      script = nextScript; ends = script.scenes.map((s) => s.end); total = ends[ends.length - 1];
+      buildList(); buildDots(); lastIdx = -1;
+      if (keep === 'end') pos = total;
+      else if (typeof keep === 'number') pos = ends[Math.max(0, Math.min(keep, ends.length - 1))];
+      else pos = 0;
+      draw(false);
+    }
+
+    controls.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rp]');
+      if (!b) return;
+      ({ first, prev, play: toggle, next })[b.dataset.rp]();
+    });
+    controls.addEventListener('change', (e) => {
+      if (e.target.name === `${name}-speed`) { speed = Number(e.target.value); if (playing && !reduced()) lastTs = performance.now(); }
+    });
+    if (list) list.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-scene]');
+      if (li && e.target.closest('button')) goToScene(Number(li.dataset.scene));
+    });
+    const fromX = (x) => { const r = track.getBoundingClientRect(); return r.width ? (x - r.left) / r.width : 0; };
+    let dragging = false;
+    track.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      try { track.setPointerCapture(e.pointerId); } catch (_) { /* capture is optional */ }
+      scrubTo(fromX(e.clientX)); e.preventDefault(); track.focus();
+    });
+    track.addEventListener('pointermove', (e) => { if (dragging) scrubTo(fromX(e.clientX)); });
+    const endDrag = () => { if (dragging) { dragging = false; draw(); } };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'Home') { first(); e.preventDefault(); }
+      if (e.key === 'End') { goToScene(ends.length - 1); e.preventDefault(); }
+    });
+    if (keys) document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+      if (e.key === ' ' || e.code === 'Space') {
+        if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return; // the focused control acts on Space itself
+        toggle(); e.preventDefault();
+      } else if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    });
+    function fromHash() {
+      const id = decodeURIComponent((location.hash || '').slice(1));
+      if (!id) return false;
+      const i = findScene(id);
+      if (i >= 0) { goToScene(i); return true; }
+      return false;
+    }
+    if (rq && rq.addEventListener) rq.addEventListener('change', () => { if (playing) { stopLoops(); run(stopAt); } });
+
+    return {
+      load, play, pause, toggle, next, prev, first, goToScene, findScene, fromHash, scrubTo,
+      redraw: () => draw(false), state: () => state(), listItem,
+    };
+  }
+  return { mount, seg, easeOut, clamp01, listItem };
+})();
+/* viz:engine:end replay-engine */
+// ③ replay template: draws DATA.stage (actors, steps, branches) on the shared ReplayEngine. Field reference: guide/replay.md.
+(() => {
+  const ST = DATA.stage;
+  const md = (t) => Viz.md(t);
+  const esc = Viz.esc;
+  const $ = (id) => document.getElementById(id);
+  const { seg, clamp01 } = ReplayEngine;
+  const ACTORS = ST.actors;
+  const AIDX = Object.fromEntries(ACTORS.map((a, i) => [a.id, i]));
+  const DUR = { msg: 1.4, calc: 2.6, note: 1.6 };
+  const OUT = [0, 0.42], HIT = [0.42, 0.52], BACK = [0.52, 0.92];
+  const LINES = [0.04, 0.5], RUN = [0.55, 1];
+  const MARK_LABEL = { ok: '성공', fail: '실패', giveup: '포기' };
+  const UNIT = (ST.timeline && ST.timeline.unit) || '초';
+  const near = (a, b) => Math.abs(a - b) < 0.005;
+  const num = (x) => (Number.isInteger(x) ? String(x) : Viz.fmt(x, 2));
+  const plain = (t) => { const d = document.createElement('div'); d.innerHTML = md(t); return d.textContent.trim(); };
+  const mk = (tone, lg) => `<i class="mk${lg ? ' mk-lg' : ''} mk-${tone}" role="img" aria-label="${MARK_LABEL[tone] || tone}"></i>`;
+
+  // same expansion as templates/replay.mjs expandBranches
+  const kindOf = (s) => s.kind || (s.from != null || s.to != null ? 'msg' : s.calc || s.meter ? 'calc' : 'note');
+  function expandBranches() {
+    const list = Array.isArray(ST.branches) && ST.branches.length ? ST.branches : [{ id: 'main', label: '기본', steps: ST.steps || [] }];
+    const out = [];
+    let n = 0;
+    list.forEach((b, index) => {
+      let shared = [];
+      if (b.fork) { const src = out.find((x) => x.id === b.fork.from); if (src) shared = src.items.slice(0, b.fork.after); }
+      const own = (b.steps || []).map((step) => ({ step, n: ++n, own: index > 0 }));
+      out.push({ id: b.id, label: b.label, index, calcOff: b.calcOff || [], items: [...shared, ...own] });
+    });
+    return out;
+  }
+
+  function compile(b) {
+    let end = 0, clock = 0, msgNo = 0;
+    const gaps = [];
+    const steps = b.items.map((it, i) => {
+      const s = it.step, kind = kindOf(s);
+      const o = { s, kind, i, n: it.n };
+      if (s.t != null && i > 0 && !near(s.t, clock)) gaps.push(`장면 ${i + 1}: t ${num(s.t)} ≠ ${num(clock)}`);
+      o.t0 = s.t != null ? s.t : clock;
+      o.adv = s.advance || 0;
+      o.t1 = o.t0 + o.adv;
+      clock = o.t1;
+      if (kind === 'msg') o.msgNo = ++msgNo;
+      o.commit = kind === 'msg' ? (s.reply ? BACK[1] : HIT[1]) : kind === 'calc' ? LINES[1] : 0.3;
+      end += DUR[kind] || DUR.note;
+      o.end = Math.round(end * 1000) / 1000;
+      return o;
+    });
+    const timed = !!ST.timeline && steps.some((o) => o.kind === 'msg' && o.s.t != null);
+    const tMax = Math.max(...steps.map((o) => o.t1));
+    const axisMax = ST.timeline && ST.timeline.max ? ST.timeline.max : tMax <= 5 ? 5 : tMax <= 8 ? 8 : Math.ceil((tMax + 1) / 5) * 5;
+    const c = {
+      b, steps, gaps, timed, axisMax, rate: 1,
+      scenes: steps.map((o) => ({ id: `scene-${o.n}`, label: plain(o.s.title), html: md(o.s.title), detail: o.s.text ? md(o.s.text) : '', end: o.end })),
+    };
+    c.readout = (st) => `장면 ${st.idx + 1}/${steps.length}${c.timed ? ` · ${(ST.timeline && ST.timeline.label) || 't'} = ${Viz.fmt(storyTime(st, c), 2)}${UNIT}` : ''}`;
+    return c;
+  }
+  const BRANCHES = expandBranches();
+  const COMPILED = BRANCHES.map(compile);
+  let cur = COMPILED[0];
+  const polColor = () => `var(--s${(cur.b.index % 6) + 1})`;
+
+  const sent = (o, st) => st.idx > o.i || (st.idx === o.i && st.local > 0);
+  const committed = (o, st) => st.idx > o.i || (st.idx === o.i && st.local >= o.commit - 1e-9);
+  function storyTime(st, c = cur) {
+    const o = c.steps[st.idx];
+    if (!o.adv) return o.t0;
+    const p = o.kind === 'calc' ? clamp01((st.local - RUN[0]) / (RUN[1] - RUN[0])) : st.local;
+    return o.t0 + o.adv * p;
+  }
+  function upTo(st) { return cur.steps.slice(0, st.idx + 1); }
+
+  // ---- cast and actor insides ----
+  function renderActors(st) {
+    const states = Object.fromEntries(ACTORS.map((a) => [a.id, a.state || '—']));
+    const inside = Object.fromEntries(ACTORS.map((a) => [a.id, (a.inside || []).map((r) => ({ ...r }))]));
+    for (const o of upTo(st)) {
+      if (!committed(o, st)) continue;
+      Object.assign(states, o.s.states || {});
+      for (const [id, rows] of Object.entries(o.s.inside || {})) {
+        for (const r of rows) {
+          const at = inside[id].findIndex((x) => x.k === r.k);
+          if (at >= 0) inside[id][at] = { ...r }; else inside[id].push({ ...r });
+        }
+      }
+    }
+    document.querySelectorAll('.actor-state[data-state]').forEach((el) => {
+      const h = md(states[el.dataset.state]);
+      if (el.innerHTML !== h) el.innerHTML = h;
+    });
+    const openBtn = document.querySelector('.actor[aria-expanded="true"]');
+    const box = $('rp-inside');
+    box.hidden = !openBtn;
+    if (!openBtn) return;
+    const a = ACTORS[AIDX[openBtn.dataset.actor]];
+    const rows = inside[a.id];
+    box.innerHTML = `<h3>${md(a.insideTitle || `${a.name} 속`)}</h3>${rows.length ? `<dl>${rows.map((r) => `<dt>${md(r.k)}</dt><dd>${md(r.v)}</dd>`).join('')}</dl>` : '<p class="hint">아직 기억하는 것이 없어요.</p>'}`;
+  }
+
+  // ---- message wire: a sequence diagram of the last few messages ----
+  let wireW = 0;
+  let centers = [];
+  function measureCenters() {
+    const wr = $('rp-wire').getBoundingClientRect();
+    centers = ACTORS.map((_, i) => { const r = $(`rp-actor-${i}`).getBoundingClientRect(); return r.left - wr.left + r.width / 2; });
+  }
+  const textW = (s, px) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? px : px * 0.6), 0);
+  function renderWire(st) {
+    const K = ST.wireRows || 5, RH = 28, H = K * RH + 10;
+    const W = Math.max(200, wireW || $('rp-wire').clientWidth || 400);
+    if (centers.length !== ACTORS.length || centers.some((x) => !(x > 0))) measureCenters();
+    const cx = (id) => centers[AIDX[id]] || 0;
+    const rows = [];
+    for (const o of upTo(st)) {
+      if (o.kind !== 'msg' || !sent(o, st)) continue;
+      const live = st.idx === o.i;
+      const p = live ? st.local : 1;
+      rows.push({ from: o.s.from, to: o.s.to, label: o.s.label, tone: o.s.tone || 'req', moving: live && p < HIT[1], prog: seg(p, ...OUT), now: live });
+      if (o.s.reply && p >= HIT[1]) rows.push({ from: o.s.to, to: o.s.from, label: o.s.reply.label, tone: o.s.reply.tone || 'info', moving: live && p < BACK[1], prog: seg(p, ...BACK), now: live, reply: true });
+    }
+    const cut = Math.max(0, rows.length - K);
+    const shown = rows.slice(cut);
+    let g = '';
+    centers.forEach((x) => { g += `<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 4"/>`; });
+    if (cut) g += `<text x="4" y="10">앞의 ${cut}줄 줄임</text>`;
+    shown.forEach((r, i) => {
+      const y = 14 + i * RH + 10, x0 = cx(r.from), x1 = cx(r.to), dir = Math.sign(x1 - x0) || 1;
+      const col = r.now ? (r.tone === 'ok' ? 'var(--ok)' : r.tone === 'fail' ? 'var(--fail)' : 'var(--accent)') : 'var(--muted)';
+      const tx = Math.min(W - 6 - textW(r.label, 11) / 2, Math.max(6 + textW(r.label, 11) / 2, (x0 + x1) / 2));
+      if (r.moving) {
+        g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-width="2" stroke-dasharray="4 4"/>`;
+        const pw = Math.max(40, textW(r.label, 12) + 18), px = x0 + (x1 - x0) * r.prog;
+        const left = Math.min(W - pw - 1, Math.max(1, px - pw / 2));
+        g += `<rect x="${left}" y="${y - 12}" width="${pw}" height="24" rx="12" fill="var(--surface)" stroke="${col}" stroke-width="2"/><text class="pill-t" x="${left + pw / 2}" y="${y + 4}" text-anchor="middle">${esc(r.label)}</text>`;
+        return;
+      }
+      g += `<line x1="${x0}" x2="${x1 - dir * 6}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${r.now ? 2 : 1.5}"${r.reply ? ' stroke-dasharray="5 3"' : ''}/>`;
+      g += `<path d="M${x1} ${y}l${-dir * 8} -4.5v9z" fill="${col}"/>`;
+      g += `<text class="${r.now ? 'lbl-now' : ''}" x="${tx}" y="${y - 6}" text-anchor="middle">${esc(r.label)}</text>`;
+      if (r.tone === 'ok') g += `<circle cx="${x1 - dir * 14}" cy="${y + 7}" r="3.5" fill="var(--ok)"/>`;
+      if (r.tone === 'fail') { const fx = x1 - dir * 14; g += `<path d="M${fx - 3.5} ${y + 3.5}l7 7M${fx + 3.5} ${y + 3.5}l-7 7" stroke="var(--fail)" stroke-width="1.8" stroke-linecap="round"/>`; }
+    });
+    if (!rows.length) g += `<text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle">아직 주고받은 것이 없어요</text>`;
+    $('rp-wire').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`;
+  }
+
+  // ---- box under the wire: meter (calc), message line, or note ----
+  function renderBox(st) {
+    const o = cur.steps[st.idx], s = o.s, box = $('rp-box');
+    box.style.setProperty('--pol', polColor());
+    let h = '';
+    if (s.meter) h = meterHtml(o, st);
+    else if (o.kind === 'msg' && st.local < o.commit) h = `<p class="meter-note">${md(s.label)} → ${md(ACTORS[AIDX[s.to]].name)}${s.reply ? ' · 응답을 기다려요' : ''}</p>`;
+    else if (s.note) h = `<p class="meter-note">${md(s.note)}</p>`;
+    else if (o.kind === 'msg') h = `<p class="meter-note">${md(s.label)} → ${s.reply ? md(s.reply.label) : md(ACTORS[AIDX[s.to]].name)}</p>`;
+    box.hidden = !h;
+    if (box.innerHTML !== h) box.innerHTML = h;
+  }
+  function meterHtml(o, st) {
+    const m = o.s.meter, MT = ST.meter || {}, unit = MT.unit || UNIT;
+    const scale = Math.max(m.max || 0, m.value, m.band ? m.band[1] : 0, m.mark ? m.mark.at : 0) || 1;
+    const live = st.idx === o.i;
+    const shown = !live || st.local >= LINES[1];
+    const run = live ? clamp01((st.local - RUN[0]) / (RUN[1] - RUN[0])) : 1;
+    const left = m.countdown === false ? m.value : m.value * (1 - run);
+    const pct = (x) => `${(x / scale) * 100}%`;
+    const keys = [];
+    if (m.band) keys.push(`<span><i class="k-band"></i>${md(MT.band || '고를 수 있는 범위')}</span>`);
+    if (m.pick != null) keys.push(`<span><i class="k-pick"></i>${md(MT.pick || '고른 값')}</span>`);
+    keys.push(`<span><i class="k-fill"></i>${md(MT.label || '남은 양')}</span>`);
+    if (m.mark) keys.push(`<span><i class="k-mark"></i>${md(m.mark.label || '')}</span>`);
+    return `<div class="meter-top"><span>${md(m.caption || '')}</span><span>${md(MT.label || '남은 양')} <b>${shown ? `${Viz.fmt(left, 2)}${unit}` : '계산 중'}</b></span></div>
+<div class="meter-track" role="img" aria-label="${esc(plain(MT.label || '남은 양'))} ${Viz.fmt(left, 2)}${unit}">
+${m.band ? `<div class="meter-band" style="left:${pct(m.band[0])};width:${pct(m.band[1] - m.band[0])}"></div>` : ''}
+${shown ? `<div class="meter-fill" style="width:${pct(left)}"></div>` : ''}
+${shown && m.pick != null ? `<div class="meter-pick" style="left:${pct(m.pick)}"></div>` : ''}
+${m.mark ? `<div class="meter-mark" style="left:${pct(m.mark.at)}"></div>` : ''}
+</div>
+<div class="meter-scale"><span>0${unit}</span><span>${num(scale)}${unit}</span></div>
+<div class="meter-key">${keys.join('')}</div>`;
+  }
+
+  function renderCaption(st) {
+    const s = cur.steps[st.idx].s;
+    const h = `<strong>장면 ${st.idx + 1} · ${md(s.title)}</strong>${s.text ? md(s.text) : ''}`;
+    if ($('rp-caption').innerHTML !== h) $('rp-caption').innerHTML = h;
+  }
+
+  // ---- time axis (only when stage.timeline is set and messages carry t) ----
+  let axisW = 0;
+  function renderAxis(st) {
+    const box = $('rp-axis');
+    box.hidden = !cur.timed;
+    if (!cur.timed) return;
+    const W = Math.max(200, axisW || box.clientWidth || 600), H = 104, L = 14, R = 14;
+    const X = (t) => L + (Math.min(t, cur.axisMax) / cur.axisMax) * (W - L - R);
+    const step = cur.axisMax <= 8 ? 1 : cur.axisMax <= 40 ? 5 : 10;
+    let g = `<line x1="${L}" x2="${W - R}" y1="78" y2="78" stroke="var(--border)" stroke-width="1"/>`;
+    for (let t = 0; t <= cur.axisMax + 1e-9; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="74" y2="82" stroke="var(--muted)" stroke-width="1"/><text x="${X(t)}" y="97" text-anchor="middle">${t}${UNIT}</text>`;
+    const base = COMPILED[0];
+    if (cur !== base) for (const o of base.steps) if (o.kind === 'msg' && o.s.t != null) g += `<circle cx="${X(o.t0)}" cy="38" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/>`;
+    const tNow = storyTime(st);
+    for (const o of upTo(st)) {
+      if (!o.adv) continue;
+      const w = st.idx > o.i ? o.adv : Math.max(0, tNow - o.t0);
+      if (w > 0) g += `<rect x="${X(o.t0)}" y="56" width="${Math.max(1, X(o.t0 + w) - X(o.t0))}" height="8" rx="3" fill="${polColor()}"/>`;
+    }
+    let lastLbl = -99;
+    for (const o of upTo(st)) {
+      if (o.kind === 'msg' && sent(o, st)) {
+        const x = X(o.t0), done = committed(o, st), tone = o.s.reply ? o.s.reply.tone || 'info' : o.s.tone || 'info';
+        if (!done || tone === 'info') g += `<circle cx="${x}" cy="38" r="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`;
+        else if (tone === 'ok') g += `<circle cx="${x}" cy="38" r="6" fill="var(--ok)" stroke="var(--surface)" stroke-width="2"/>`;
+        else g += `<path d="M${x - 5} 33 l10 10 M${x + 5} 33 l-10 10" stroke="var(--fail)" stroke-width="2.4" stroke-linecap="round"/>`;
+        if (x - lastLbl > 22) { g += `<text class="num-lbl" x="${x}" y="18" text-anchor="middle">${o.msgNo}</text>`; lastLbl = x; }
+      }
+      if (o.s.outcome && o.s.outcome.tone === 'giveup' && committed(o, st)) {
+        const x = X(o.t0);
+        g += `<rect x="${Math.min(W - 14, x + 10)}" y="32" width="12" height="12" rx="2" fill="var(--giveup)"/>`;
+      }
+    }
+    const xn = X(tNow);
+    g += `<line x1="${xn}" x2="${xn}" y1="24" y2="80" stroke="var(--accent)" stroke-width="1.5"/>`;
+    const tl = ST.timeline;
+    box.style.setProperty('--pol', polColor());
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="시간 축. 지금 ${Viz.fmt(tNow, 2)}${UNIT}">${g}</svg>
+<p class="axis-note"><span>${mk('fail')} ${md(tl.fail || '실패')}</span><span>${mk('ok')} ${md(tl.ok || '성공')}</span><span><i class="k-adv"></i>${md(tl.advance || '흐른 시간')}</span><span><i class="k-now"></i>지금</span>${cur !== base ? `<span><i class="k-base"></i>${md(base.b.label)}의 메시지 시각</span>` : ''}</p>`;
+  }
+
+  // ---- side: calc box ----
+  function renderCalc(st) {
+    if (!ST.calc) return;
+    const o = cur.steps[st.idx];
+    const last = upTo(st).filter((x) => x.s.calc).pop();
+    const live = !!(o.s.calc) && last === o;
+    let shownN = 0, hot = '';
+    if (last) {
+      const n = last.s.calc.lines.length;
+      shownN = live ? Math.min(n, Math.ceil(clamp01((st.local - LINES[0]) / (LINES[1] - LINES[0])) * n)) : n;
+      if (live && shownN > 0 && st.local < RUN[0]) hot = last.s.calc.lines[shownN - 1].part || '';
+    }
+    const off = cur.b.calcOff;
+    document.querySelectorAll('#rp-formula .tk').forEach((tk) => {
+      const part = tk.dataset.part;
+      tk.classList.toggle('is-hot', !!part && part === hot);
+      tk.classList.toggle('is-off', !!part && off.includes(part));
+    });
+    const ol = $('rp-calc-lines'), hint = $('rp-calc-hint');
+    if (!last) { ol.innerHTML = ''; ol.className = 'calc-lines'; hint.innerHTML = md(ST.calc.empty || ''); return; }
+    ol.className = `calc-lines${live ? '' : ' is-past'}`;
+    const h = last.s.calc.lines.map((ln, i) => `<li class="${live && i >= shownN ? 'is-wait' : ''}${live && ln.part && ln.part === hot && i === shownN - 1 ? ' is-hot' : ''}${ln.total ? ' is-total' : ''}"><code>${esc(ln.code)}</code><span>${ln.note ? md(ln.note) : ''}</span></li>`).join('');
+    if (ol.innerHTML !== h) ol.innerHTML = h;
+    hint.innerHTML = last.s.calc.hint ? md(last.s.calc.hint) : '';
+  }
+
+  // ---- side: state table (rows upserted by key; changed cells glow) ----
+  const prevCells = new Map();
+  const cellHtml = (c) => (c == null ? '' : typeof c === 'string' ? md(c) : `${c.mark ? `${mk(c.mark)} ` : ''}${md(c.text)}`);
+  function renderTable(st) {
+    if (!ST.table) return;
+    const cols = ST.table.columns.length;
+    const rows = new Map();
+    for (const o of upTo(st)) {
+      if (!committed(o, st)) continue;
+      for (const r of o.s.rows || []) {
+        const k = String(r.key);
+        const cells = rows.get(k) || new Array(cols).fill('');
+        r.cells.forEach((c, i) => { if (c !== null) cells[i] = cellHtml(c); });
+        rows.set(k, cells);
+      }
+    }
+    const tb = $('rp-table').tBodies[0];
+    if (!rows.size) {
+      tb.innerHTML = `<tr class="empty"><td colspan="${cols}">${md(ST.table.empty || '아직 바뀐 것이 없어요. 재생 단추나 → 키를 눌러요.')}</td></tr>`;
+      prevCells.clear();
+      return;
+    }
+    if (tb.querySelector('.empty')) tb.innerHTML = '';
+    const list = [...rows.values()];
+    while (tb.rows.length > list.length) tb.deleteRow(-1);
+    const changed = [];
+    list.forEach((cells, ri) => {
+      let tr = tb.rows[ri];
+      if (!tr) { tr = tb.insertRow(); for (let c = 0; c < cols; c++) tr.insertCell(); }
+      cells.forEach((v, ci) => {
+        const k = `${cur.b.id}:${ri}:${ci}`;
+        if (tr.cells[ci].innerHTML !== v) tr.cells[ci].innerHTML = v;
+        if (prevCells.get(k) !== v) { changed.push(tr.cells[ci]); prevCells.set(k, v); }
+      });
+    });
+    if (changed.length) {
+      tb.querySelectorAll('.is-new').forEach((c) => c.classList.remove('is-new'));
+      void tb.offsetWidth;
+      changed.forEach((c) => c.classList.add('is-new'));
+    }
+  }
+
+  function renderOutcome(st) {
+    const box = $('rp-outcome');
+    const o = upTo(st).filter((x) => x.s.outcome && committed(x, st)).pop();
+    box.hidden = !o;
+    if (!o) return;
+    const h = `${mk(o.s.outcome.tone, true)} ${md(o.s.outcome.text)}`;
+    if (box.innerHTML !== h) box.innerHTML = h;
+  }
+
+  function render(st) {
+    renderActors(st); renderWire(st); renderBox(st); renderCaption(st); renderAxis(st); renderCalc(st); renderTable(st); renderOutcome(st);
+  }
+
+  const engine = ReplayEngine.mount({ controls: $('rp-controls'), list: $('rp-scenes'), render });
+
+  function useBranch(i, keep) {
+    cur = COMPILED[i];
+    prevCells.clear();
+    if (ST.table) $('rp-table').tBodies[0].innerHTML = '';
+    const r = document.querySelector(`input[name="rp-branch"][value="${CSS.escape(cur.b.id)}"]`);
+    if (r) r.checked = true;
+    engine.load(cur, keep);
+  }
+  engine.load(cur, 'start');
+
+  document.querySelectorAll('input[name="rp-branch"]').forEach((r) => r.addEventListener('change', () => {
+    if (!r.checked) return;
+    const st = engine.state();
+    const i = COMPILED.findIndex((c) => c.b.id === r.value);
+    useBranch(i, st.pos === 0 ? 'start' : Math.min(st.idx, COMPILED[i].steps.length - 1));
+  }));
+  document.querySelectorAll('.actor[data-actor]').forEach((btn) => btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    document.querySelectorAll('.actor[data-actor]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    btn.setAttribute('aria-expanded', String(open));
+    engine.redraw();
+  }));
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => {
+      const w1 = Math.round($('rp-wire').clientWidth), w2 = Math.round($('rp-axis').clientWidth);
+      let changed = false;
+      if (w1 && w1 !== wireW) { wireW = w1; changed = true; }
+      if (w2 && w2 !== axisW) { axisW = w2; changed = true; }
+      measureCenters();
+      if (changed) engine.redraw();
+    });
+    ro.observe($('rp-wire'));
+    ro.observe($('rp-axis'));
+  }
+  function openFromHash() {
+    const n = Viz.sceneFromHash();
+    if (!n) return;
+    const id = `scene-${n}`;
+    if (cur.scenes.some((s) => s.id === id)) { engine.fromHash(); return; }
+    const owner = BRANCHES.findIndex((b) => b.items.some((it) => it.n === n && it.own));
+    const any = owner >= 0 ? owner : BRANCHES.findIndex((b) => b.items.some((it) => it.n === n));
+    if (any < 0) return;
+    useBranch(any, 'start');
+    engine.fromHash();
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+
+  Viz.addChecks(() => COMPILED.map((c) => ({ name: `갈림길 "${plain(c.b.label)}": 장면 시각이 앞 장면에서 이어져요`, want: [], got: c.gaps })));
+  if (MODEL && typeof MODEL.times === 'function') {
+    Viz.addChecks(() => COMPILED.map((c) => ({
+      name: `갈림길 "${plain(c.b.label)}": 그린 메시지 시각 = MODEL.times`,
+      want: (MODEL.times(c.b.id) || []).map((t) => Math.round(t * 100) / 100),
+      got: c.steps.filter((o) => o.kind === 'msg').map((o) => Math.round(o.t0 * 100) / 100),
+    })));
+  }
+  window.__replay = {
+    engine, compiled: COMPILED,
+    select: (id) => { const i = COMPILED.findIndex((c) => c.b.id === id); if (i >= 0) useBranch(i, 'start'); },
+    branch: () => cur.b.id,
+  };
+})();
+</script>
+</body>
+</html>

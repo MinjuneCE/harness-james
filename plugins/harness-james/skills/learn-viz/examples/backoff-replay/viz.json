@@ -1,0 +1,1564 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "backoff-jitter-replay",
+  "title": "지수 백오프와 지터",
+  "docTitle": "지수 백오프와 지터",
+  "format": "replay",
+  "reason": {
+    "kind": "auto",
+    "text": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요."
+  },
+  "definition": "실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.",
+  "learn": [
+    "실패할 때마다 다음 대기를 어떻게 계산하는지",
+    "[[jitter]]가 대기 시간을 어떻게 흩뜨리는지",
+    "[[retry-after]](기다릴 시간을 알려 주는 응답 머리글)와 최대 재시도가 언제 끼어드는지"
+  ],
+  "terms": {
+    "backoff": {
+      "name": "지수 백오프",
+      "def": "실패할 때마다 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요."
+    },
+    "jitter": {
+      "name": "지터",
+      "def": "대기 시간에 무작위 값을 섞는 일이에요. 여러 클라이언트가 같은 순간에 다시 몰리지 않게 해요."
+    },
+    "s429": {
+      "name": "429",
+      "def": "너무 많이 보냈다는 응답이에요(RFC 6585 §4). 잠시 뒤 다시 보내야 해요."
+    },
+    "s503": {
+      "name": "503",
+      "def": "서버가 잠시 일을 못 한다는 응답이에요. 멈춤이나 점검 때 와요."
+    },
+    "retry-after": {
+      "name": "Retry-After",
+      "def": "다시 보내기 전에 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 적어도 그만큼 기다려요."
+    },
+    "idempotent": {
+      "name": "멱등",
+      "def": "같은 요청을 두 번 받아도 결과가 같은 성질이에요. 멱등이 아니면 `Idempotency-Key`를 붙여야 재시도가 안전해요."
+    }
+  },
+  "recap": {
+    "core": [
+      "실패할 때마다 대기 상한이 두 배가 돼요(1 → 2 → 4 …, 최대 32초).",
+      "지터는 0과 상한 사이에서 대기를 뽑아요. 그래서 여러 사람이 같은 순간에 몰리지 않아요.",
+      "[[retry-after]]가 오면 적어도 그만큼 기다려요. 재시도 6번을 다 쓰면 포기하고 알려요."
+    ],
+    "myths": [
+      {
+        "claim": "지터를 켜면 한 사람이 더 빨리 성공해요.",
+        "fix": "**한 사람에게는 운이에요.** 지터는 여러 사람의 재시도를 흩뜨려요. 갈림길 \"지터 끄기\"는 7.0초, 기본은 4.4초였어요. 뽑은 값이 달랐을 뿐이에요."
+      },
+      {
+        "claim": "Retry-After가 있으면 백오프 계산은 필요 없어요.",
+        "fix": "**실제 대기는 둘 가운데 큰 값이에요.** 장면 6에서 계산값 1.44초보다 Retry-After 2초가 커서 2초를 기다렸어요."
+      }
+    ],
+    "simplified": [
+      "네트워크 지연은 0이에요. 점이 움직이는 시간은 보여 주기용이에요.",
+      "요청 하나만 봐요. 여러 사람이 몰리는 모습은 나란히 비교형에서 봐요.",
+      "무작위 값(0.44, 1.96 …)과 응답 순서는 대본에 정해 둔 예시예요.",
+      "요청이 [[idempotent]]이거나 `Idempotency-Key`를 붙였다고 봐요. 그래야 재시도가 안전해요."
+    ]
+  },
+  "sources": [
+    {
+      "label": "AWS Architecture Blog, Exponential Backoff And Jitter",
+      "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"
+    },
+    {
+      "label": "Amazon Builders' Library, Timeouts, retries, and backoff with jitter",
+      "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+    },
+    {
+      "label": "RFC 6585 §4 (429 Too Many Requests)",
+      "url": "https://www.rfc-editor.org/rfc/rfc6585#section-4"
+    },
+    {
+      "label": "RFC 9110 §10.2.3 (Retry-After)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3"
+    }
+  ],
+  "stage": {
+    "title": "다시 보기: 취소 요청 하나",
+    "actors": [
+      {
+        "id": "sender",
+        "name": "우리 서버",
+        "role": "보내는 쪽",
+        "icon": "server",
+        "state": "n = 0",
+        "insideTitle": "우리 서버가 기억하는 것",
+        "inside": [
+          {
+            "k": "실패 횟수 n",
+            "v": "0번"
+          },
+          {
+            "k": "다음 보낼 시각",
+            "v": "아직 계산 전"
+          },
+          {
+            "k": "남은 재시도",
+            "v": "6번 / 최대 6번"
+          },
+          {
+            "k": "`Idempotency-Key`",
+            "v": "`7f3c9a1e…` 모든 재시도에 같은 키를 붙여요"
+          }
+        ]
+      },
+      {
+        "id": "recv",
+        "name": "예약 API",
+        "role": "받는 쪽",
+        "icon": "api",
+        "state": "상태 모름",
+        "insideTitle": "받는 쪽에서 본 것",
+        "inside": [
+          {
+            "k": "지금 상태",
+            "v": "아직 응답 전"
+          },
+          {
+            "k": "받은 요청",
+            "v": "0번"
+          },
+          {
+            "k": "실제 취소 처리",
+            "v": "0번"
+          }
+        ]
+      }
+    ],
+    "wireRows": 4,
+    "timeline": {
+      "unit": "초",
+      "label": "t",
+      "advance": "기다린 시간",
+      "ok": "성공",
+      "fail": "실패"
+    },
+    "meter": {
+      "label": "남은 대기",
+      "band": "뽑을 수 있는 범위",
+      "pick": "뽑은 값",
+      "unit": "초"
+    },
+    "calc": {
+      "title": "대기 계산",
+      "hint": "`base` 1초 · `cap` 32초 · 최대 재시도 6번",
+      "empty": "첫 실패를 받으면 여기서 다음 대기를 계산해요.",
+      "formula": [
+        {
+          "text": "wait = "
+        },
+        {
+          "text": "max(Retry-After, ",
+          "part": "ra"
+        },
+        {
+          "text": "random(0, ",
+          "part": "rand"
+        },
+        {
+          "text": "min(cap, ",
+          "part": "min"
+        },
+        {
+          "text": "base × 2ⁿ",
+          "part": "exp"
+        },
+        {
+          "text": ")",
+          "part": "min"
+        },
+        {
+          "text": ")",
+          "part": "rand"
+        },
+        {
+          "text": ")",
+          "part": "ra"
+        }
+      ]
+    },
+    "table": {
+      "title": "상태표",
+      "hint": "바뀐 칸이 빛나요",
+      "columns": [
+        "시도",
+        "받은 응답",
+        "다음 대기",
+        "누적 시간",
+        "남은 재시도"
+      ],
+      "empty": "아직 받은 응답이 없어요. 재생 단추나 → 키를 눌러요."
+    },
+    "branchLabel": "갈림길",
+    "branches": [
+      {
+        "id": "main",
+        "label": "기본",
+        "steps": [
+          {
+            "title": "요청 1 → 503",
+            "text": "t = 0.00초. 우리 서버가 예약 서비스의 API(요청 창구)에 취소 요청을 보내요. 예약 API가 멈춰 있어서 [[s503]]을 돌려줘요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 1",
+            "t": 0,
+            "reply": {
+              "label": "503",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 503 Service Unavailable`",
+            "states": {
+              "sender": "n = 1",
+              "recv": "멈춤 · 503"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "1번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "6번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "멈춤(503)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "1번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "1",
+                "cells": [
+                  "1",
+                  {
+                    "text": "503",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "0.00초",
+                  "6"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 0.44초",
+            "text": "첫 실패라서 n = 0이에요. 상한은 1초예요. 0~1초 사이에서 0.44초를 뽑아요.",
+            "advance": 0.44,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 0",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2⁰ = 1 × 1 = 1",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 1) = 1",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 1) = 0.44",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 0.44",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 0.00 + 0.44 = 0.44초",
+                  "total": true
+                }
+              ],
+              "hint": "1번째 시도가 실패했어요. n = 0으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~1초 중에서 뽑아요",
+              "band": [
+                0,
+                1
+              ],
+              "pick": 0.44,
+              "value": 0.44
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "0.44초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "1",
+                "cells": [
+                  null,
+                  null,
+                  "0.44초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 2 → 503",
+            "text": "t = 0.44초. 아직 멈춰 있어서 또 503이 와요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 2",
+            "t": 0.44,
+            "reply": {
+              "label": "503",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 503 Service Unavailable`",
+            "states": {
+              "sender": "n = 2",
+              "recv": "멈춤 · 503"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "2번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "5번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "멈춤(503)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "2번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "2",
+                "cells": [
+                  "2",
+                  {
+                    "text": "503",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "0.44초",
+                  "5"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 1.96초",
+            "text": "n = 1이라 상한이 2초로 커져요. 0~2초에서 1.96초를 뽑아요.",
+            "advance": 1.96,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 1",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2¹ = 1 × 2 = 2",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 2) = 2",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 2) = 1.96",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 1.96",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 0.44 + 1.96 = 2.40초",
+                  "total": true
+                }
+              ],
+              "hint": "2번째 시도가 실패했어요. n = 1으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~2초 중에서 뽑아요",
+              "band": [
+                0,
+                2
+              ],
+              "pick": 1.96,
+              "value": 1.96
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "2.40초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "2",
+                "cells": [
+                  null,
+                  null,
+                  "1.96초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 3 → 429 + Retry-After: 2",
+            "text": "t = 2.40초. 예약 API가 돌아왔지만 바빠요. [[s429]]와 함께 [[retry-after]]: 2를 보내요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 3",
+            "t": 2.4,
+            "reply": {
+              "label": "429 + RA 2",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests` `Retry-After: 2`",
+            "states": {
+              "sender": "n = 3",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "3번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "4번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "3번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "3",
+                "cells": [
+                  "3",
+                  {
+                    "text": "429 · RA 2",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "2.40초",
+                  "4"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 2초",
+            "text": "n = 2라 0~4초에서 1.44초를 뽑아요. 하지만 Retry-After가 2초라서 적어도 2초를 기다려요.",
+            "advance": 2,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 2",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2² = 1 × 4 = 4",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 4) = 4",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 4) = 1.44",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "max(2, 1.44) = 2",
+                  "note": "바닥 시간"
+                },
+                {
+                  "code": "다음 요청 = 2.40 + 2.00 = 4.40초",
+                  "total": true
+                }
+              ],
+              "hint": "3번째 시도가 실패했어요. n = 2으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~4초 중에서 뽑아요",
+              "band": [
+                0,
+                4
+              ],
+              "pick": 1.44,
+              "value": 2,
+              "mark": {
+                "at": 2,
+                "label": "[[retry-after]] 바닥 2초"
+              }
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "4.40초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "3",
+                "cells": [
+                  null,
+                  null,
+                  "2.00초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 4 → 200 성공",
+            "text": "t = 4.40초. 성공이에요. 시도 4번에 총 4.4초가 걸렸어요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 4",
+            "t": 4.4,
+            "reply": {
+              "label": "200",
+              "tone": "ok"
+            },
+            "note": "`HTTP/1.1 200 OK` 취소를 처리했어요.",
+            "states": {
+              "sender": "끝 · 성공",
+              "recv": "정상 · 200"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "3번(이제 쓰지 않아요)"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "없음 · 성공"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "3번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "정상(200)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "4번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "1번. 같은 키가 다시 와도 한 번만 처리해요."
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "4",
+                "cells": [
+                  "4",
+                  {
+                    "text": "200",
+                    "mark": "ok"
+                  },
+                  "— 끝",
+                  "4.40초",
+                  "3(안 씀)"
+                ]
+              }
+            ],
+            "outcome": {
+              "tone": "ok",
+              "text": "성공: 시도 4번, 총 4.4초"
+            }
+          }
+        ]
+      },
+      {
+        "id": "nojitter",
+        "label": "지터 끄기",
+        "fork": {
+          "from": "main",
+          "after": 1
+        },
+        "calcOff": [
+          "rand"
+        ],
+        "steps": [
+          {
+            "title": "대기 계산 → 1초",
+            "text": "지터가 없어서 뽑지 않아요. 상한 1초를 그대로 기다려요.",
+            "advance": 1,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 0",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2⁰ = 1 × 1 = 1",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 1) = 1",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "지터 없음 → 1",
+                  "note": "그대로"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 1",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 0.00 + 1.00 = 1.00초",
+                  "total": true
+                }
+              ],
+              "hint": "1번째 시도가 실패했어요. n = 0으로 계산해요."
+            },
+            "meter": {
+              "caption": "상한 1초를 그대로 써요",
+              "value": 1
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "1.00초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "1",
+                "cells": [
+                  null,
+                  null,
+                  "1.00초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 2 → 503",
+            "text": "t = 1.00초. 아직 멈춰 있어서 또 503이 와요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 2",
+            "t": 1,
+            "reply": {
+              "label": "503",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 503 Service Unavailable`",
+            "states": {
+              "sender": "n = 2",
+              "recv": "멈춤 · 503"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "2번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "5번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "멈춤(503)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "2번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "2",
+                "cells": [
+                  "2",
+                  {
+                    "text": "503",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "1.00초",
+                  "5"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 2초",
+            "text": "n = 1이라 상한 2초를 그대로 기다려요.",
+            "advance": 2,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 1",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2¹ = 1 × 2 = 2",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 2) = 2",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "지터 없음 → 2",
+                  "note": "그대로"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 2",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 1.00 + 2.00 = 3.00초",
+                  "total": true
+                }
+              ],
+              "hint": "2번째 시도가 실패했어요. n = 1으로 계산해요."
+            },
+            "meter": {
+              "caption": "상한 2초를 그대로 써요",
+              "value": 2
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "3.00초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "2",
+                "cells": [
+                  null,
+                  null,
+                  "2.00초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 3 → 429 + Retry-After: 2",
+            "text": "t = 3.00초. 429와 함께 Retry-After: 2가 와요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 3",
+            "t": 3,
+            "reply": {
+              "label": "429 + RA 2",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests` `Retry-After: 2`",
+            "states": {
+              "sender": "n = 3",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "3번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "4번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "3번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "3",
+                "cells": [
+                  "3",
+                  {
+                    "text": "429 · RA 2",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "3.00초",
+                  "4"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 4초",
+            "text": "계산값 4초가 Retry-After 2초보다 커요. 그래서 4초를 기다려요.",
+            "advance": 4,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 2",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2² = 1 × 4 = 4",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 4) = 4",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "지터 없음 → 4",
+                  "note": "그대로"
+                },
+                {
+                  "part": "ra",
+                  "code": "max(2, 4) = 4",
+                  "note": "바닥 시간"
+                },
+                {
+                  "code": "다음 요청 = 3.00 + 4.00 = 7.00초",
+                  "total": true
+                }
+              ],
+              "hint": "3번째 시도가 실패했어요. n = 2으로 계산해요."
+            },
+            "meter": {
+              "caption": "상한 4초를 그대로 써요",
+              "value": 4,
+              "mark": {
+                "at": 2,
+                "label": "[[retry-after]] 바닥 2초"
+              }
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "7.00초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "3",
+                "cells": [
+                  null,
+                  null,
+                  "4.00초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 4 → 200 성공",
+            "text": "t = 7.00초. 성공이에요. 기본보다 2.6초 늦어요. 한 사람에게는 운의 차이예요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 4",
+            "t": 7,
+            "reply": {
+              "label": "200",
+              "tone": "ok"
+            },
+            "note": "`HTTP/1.1 200 OK` 취소를 처리했어요.",
+            "states": {
+              "sender": "끝 · 성공",
+              "recv": "정상 · 200"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "3번(이제 쓰지 않아요)"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "없음 · 성공"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "3번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "정상(200)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "4번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "1번. 같은 키가 다시 와도 한 번만 처리해요."
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "4",
+                "cells": [
+                  "4",
+                  {
+                    "text": "200",
+                    "mark": "ok"
+                  },
+                  "— 끝",
+                  "7.00초",
+                  "3(안 씀)"
+                ]
+              }
+            ],
+            "outcome": {
+              "tone": "ok",
+              "text": "성공: 시도 4번, 총 7.0초 · 기본(4.4초)보다 2.6초 늦어요"
+            }
+          }
+        ]
+      },
+      {
+        "id": "fail",
+        "label": "끝까지 실패하면?",
+        "fork": {
+          "from": "main",
+          "after": 6
+        },
+        "steps": [
+          {
+            "title": "요청 4 → 429",
+            "text": "t = 4.40초. 이번에도 429예요. Retry-After는 없어요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 4",
+            "t": 4.4,
+            "reply": {
+              "label": "429",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests`",
+            "states": {
+              "sender": "n = 4",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "4번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "3번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "4번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "4",
+                "cells": [
+                  "4",
+                  {
+                    "text": "429",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "4.40초",
+                  "3"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 5.12초",
+            "text": "n = 3이라 0~8초에서 5.12초를 뽑아요.",
+            "advance": 5.12,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 3",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2³ = 1 × 8 = 8",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 8) = 8",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 8) = 5.12",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 5.12",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 4.40 + 5.12 = 9.52초",
+                  "total": true
+                }
+              ],
+              "hint": "4번째 시도가 실패했어요. n = 3으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~8초 중에서 뽑아요",
+              "band": [
+                0,
+                8
+              ],
+              "pick": 5.12,
+              "value": 5.12
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "9.52초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "4",
+                "cells": [
+                  null,
+                  null,
+                  "5.12초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 5 → 429",
+            "text": "t = 9.52초. 또 429예요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 5",
+            "t": 9.52,
+            "reply": {
+              "label": "429",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests`",
+            "states": {
+              "sender": "n = 5",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "5번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "2번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "5번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "5",
+                "cells": [
+                  "5",
+                  {
+                    "text": "429",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "9.52초",
+                  "2"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 9.87초",
+            "text": "n = 4라 0~16초에서 9.87초를 뽑아요.",
+            "advance": 9.87,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 4",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2⁴ = 1 × 16 = 16",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 16) = 16",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 16) = 9.87",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 9.87",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 9.52 + 9.87 = 19.39초",
+                  "total": true
+                }
+              ],
+              "hint": "5번째 시도가 실패했어요. n = 4으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~16초 중에서 뽑아요",
+              "band": [
+                0,
+                16
+              ],
+              "pick": 9.87,
+              "value": 9.87
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "19.39초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "5",
+                "cells": [
+                  null,
+                  null,
+                  "9.87초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 6 → 429",
+            "text": "t = 19.39초. 또 429예요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 6",
+            "t": 19.39,
+            "reply": {
+              "label": "429",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests`",
+            "states": {
+              "sender": "n = 6",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "6번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "1번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "6번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "6",
+                "cells": [
+                  "6",
+                  {
+                    "text": "429",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "19.39초",
+                  "1"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "대기 계산 → 20.30초",
+            "text": "n = 5라 상한이 32초에 닿아요. 0~32초에서 20.30초를 뽑아요.",
+            "advance": 20.3,
+            "calc": {
+              "lines": [
+                {
+                  "part": "exp",
+                  "code": "n = 5",
+                  "note": "실패한 횟수"
+                },
+                {
+                  "part": "exp",
+                  "code": "base × 2⁵ = 1 × 32 = 32",
+                  "note": "지수로 커져요"
+                },
+                {
+                  "part": "min",
+                  "code": "min(32, 32) = 32",
+                  "note": "`cap`에서 잘라요"
+                },
+                {
+                  "part": "rand",
+                  "code": "random(0, 32) = 20.30",
+                  "note": "[[jitter]]"
+                },
+                {
+                  "part": "ra",
+                  "code": "Retry-After 없음 → 20.30",
+                  "note": "그대로"
+                },
+                {
+                  "code": "다음 요청 = 19.39 + 20.30 = 39.69초",
+                  "total": true
+                }
+              ],
+              "hint": "6번째 시도가 실패했어요. n = 5으로 계산해요."
+            },
+            "meter": {
+              "caption": "0~32초 중에서 뽑아요",
+              "band": [
+                0,
+                32
+              ],
+              "pick": 20.3,
+              "value": 20.3
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "39.69초"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "6",
+                "cells": [
+                  null,
+                  null,
+                  "20.30초",
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "title": "요청 7 → 429",
+            "text": "t = 39.69초. 또 429예요. 재시도 6번을 다 썼어요.",
+            "from": "sender",
+            "to": "recv",
+            "label": "요청 7",
+            "t": 39.69,
+            "reply": {
+              "label": "429",
+              "tone": "fail"
+            },
+            "note": "`HTTP/1.1 429 Too Many Requests`",
+            "states": {
+              "sender": "n = 7",
+              "recv": "바쁨 · 429"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "7번 → 다음 대기 계산에 써요"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "아직 계산 전"
+                },
+                {
+                  "k": "남은 재시도",
+                  "v": "0번 / 최대 6번"
+                }
+              ],
+              "recv": [
+                {
+                  "k": "지금 상태",
+                  "v": "돌아왔지만 바쁨(429)"
+                },
+                {
+                  "k": "받은 요청",
+                  "v": "7번, 모두 같은 키"
+                },
+                {
+                  "k": "실제 취소 처리",
+                  "v": "0번"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "7",
+                "cells": [
+                  "7",
+                  {
+                    "text": "429",
+                    "mark": "fail"
+                  },
+                  "—",
+                  "39.69초",
+                  "0"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "포기: 실패 목록에 넣고 알림",
+            "text": "더 보내지 않아요. 이 취소 요청을 실패 목록에 넣고 담당자에게 알려요. 나중에 같은 키로 다시 보내도 두 번 처리하지 않아요.",
+            "note": "보내지 않아요. 실패 목록에 넣고 알림을 보내요.",
+            "states": {
+              "sender": "포기 · 알림"
+            },
+            "inside": {
+              "sender": [
+                {
+                  "k": "실패 횟수 n",
+                  "v": "7번(이제 쓰지 않아요)"
+                },
+                {
+                  "k": "다음 보낼 시각",
+                  "v": "없음 · 포기"
+                }
+              ]
+            },
+            "rows": [
+              {
+                "key": "7",
+                "cells": [
+                  null,
+                  null,
+                  "포기",
+                  null,
+                  null
+                ]
+              }
+            ],
+            "outcome": {
+              "tone": "giveup",
+              "text": "포기: 재시도 6번을 다 썼어요 → 실패 목록에 넣고 알림"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

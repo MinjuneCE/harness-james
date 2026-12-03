@@ -1,0 +1,136 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "backoff-jitter-lab",
+  "title": "지수 백오프와 지터",
+  "docTitle": "지수 백오프 실험실",
+  "format": "lab",
+  "reason": { "kind": "auto", "text": "손잡이 숫자에 따라 결과가 바뀌는 개념이라 실험실형으로 보여 줘요." },
+  "definition": "실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.",
+  "learn": [
+    "바로 다시 보내면 서버가 돌아온 순간에 요청이 한꺼번에 몰려요.",
+    "간격만 늘리면 요청이 여전히 같은 순간에 몰려요.",
+    "[[jitter]]를 넣으면 부하가 낮게 퍼지고 성공이 늘어요."
+  ],
+  "terms": {
+    "backoff": { "name": "지수 백오프", "def": "실패할 때마다 다음 대기의 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 대기는 `min(cap, base × 2ⁿ)`이에요." },
+    "jitter": { "name": "지터", "def": "계산한 대기에 무작위 값을 섞는 일이에요. 전체 지터는 0과 상한 사이에서 골라요. 반반 지터는 상한의 절반에 나머지 절반 안의 무작위 값을 더해요." },
+    "r429": { "name": "429 응답", "def": "요청이 너무 많으니 천천히 보내라는 응답이에요(RFC 6585 §4)." },
+    "r503": { "name": "503 응답", "def": "서버가 지금 요청을 받을 수 없다는 응답이에요." },
+    "retry-after": { "name": "Retry-After", "def": "서버가 다시 보낼 때까지 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 실제 대기는 `max(Retry-After, 백오프 계산값)`이에요." },
+    "idem": { "name": "멱등", "def": "같은 요청을 두 번 받아도 결과가 같은 성질이에요. 멱등이 아니면 멱등 키를 붙여야 재시도가 안전해요." }
+  },
+  "recap": {
+    "core": [
+      "바로 다시 보내면 서버가 돌아온 순간에 모두가 몰려요. 고정 간격은 최대 200/초이고 성공은 80명이에요.",
+      "간격만 늘리면 파도가 같은 순간에 몰려요. 지수 백오프는 성공 100명이고 마지막 성공은 63.4초예요.",
+      "[[jitter]]로 기다림을 흩뜨리면 부하가 낮게 퍼져요. 최대 부하는 75/초이고 성공은 199명이에요."
+    ],
+    "myths": [
+      { "claim": "지터를 넣으면 처음부터 부하가 줄어요.", "fix": "**아니에요.** 첫 대기가 0~1초라서 처음 1초에는 384번으로 더 자주 두드려요. 차이는 서버가 돌아온 뒤에 나요." },
+      { "claim": "간격만 늘리면 서버가 편해져요.", "fix": "**모두 같은 간격을 쓰면 파도가 함께 움직여요.** 멈춘 3초 동안은 어느 방식도 다 실패해요." }
+    ],
+    "simplified": [
+      "네트워크 지연은 0이에요.",
+      "서버 처리량은 고정이에요. 넘치면 [[r429]]을 줘요.",
+      "서버가 멈춘 동안은 모든 요청에 [[r503]]을 줘요.",
+      "시간은 100ms 단위로 계산해요.",
+      "난수 시드는 42로 고정해요. 같은 손잡이 값은 늘 같은 결과를 내요.",
+      "이 모형의 서버는 [[retry-after]](다시 보낼 때를 알려 주는 머리글)를 보내지 않아요.",
+      "재시도는 [[idem]]인 요청에만 안전해요. 이 모형은 이 점을 다루지 않아요."
+    ]
+  },
+  "sources": [
+    { "label": "AWS Architecture Blog, Exponential Backoff And Jitter", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" },
+    { "label": "Amazon Builders' Library, Timeouts, retries, and backoff with jitter", "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" },
+    { "label": "RFC 6585 §4 (429)", "url": "https://www.rfc-editor.org/rfc/rfc6585#section-4" },
+    { "label": "RFC 9110 §10.2.3 (Retry-After)", "url": "https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" }
+  ],
+  "stage": {
+    "question": "다시 보내는 간격을 늘리면 서버는 편해질까?",
+    "hint": "손잡이를 바꾸면 그래프와 지표를 바로 다시 계산해요. 실행을 누르면 시간을 따라 재생해요.",
+    "groups": [
+      { "id": "client", "label": "다시 보내는 쪽" },
+      { "id": "server", "label": "서버" }
+    ],
+    "knobs": [
+      { "id": "clients", "label": "사용자 수", "group": "client", "min": 10, "max": 1000, "step": 10, "unit": "명", "value": 200 },
+      { "id": "base", "label": "첫 간격(base)", "group": "client", "min": 0.1, "max": 2, "step": 0.1, "unit": "초", "decimals": 1, "value": 1 },
+      { "id": "factor", "label": "배수", "group": "client", "min": 1, "max": 3, "step": 0.1, "prefix": "×", "decimals": 1, "value": 1 },
+      { "id": "cap", "label": "최대 간격(cap)", "group": "client", "min": 2, "max": 60, "step": 1, "unit": "초", "value": 32 },
+      { "id": "maxRetries", "label": "최대 재시도", "group": "client", "min": 1, "max": 10, "step": 1, "unit": "번", "value": 6 },
+      { "id": "jitter", "label": "[[jitter]]", "group": "client", "kind": "choice", "value": "none",
+        "options": [{ "value": "none", "label": "없음" }, { "value": "full", "label": "전체" }, { "value": "equal", "label": "반반" }] },
+      { "id": "downSec", "label": "서버 멈춘 시간", "group": "server", "min": 0, "max": 10, "step": 0.5, "unit": "초", "decimals": 1, "value": 3 },
+      { "id": "capacity", "label": "처리량", "group": "server", "min": 10, "max": 200, "step": 10, "unit": "/초", "value": 40 }
+    ],
+    "presets": {
+      "label": "미리 맞춘 방식",
+      "items": [
+        { "id": "fixed", "label": "고정 간격", "series": 1, "values": { "base": 1, "factor": 1, "cap": 32, "maxRetries": 6, "jitter": "none" } },
+        { "id": "exp", "label": "지수 백오프", "series": 2, "values": { "base": 1, "factor": 2, "cap": 32, "maxRetries": 6, "jitter": "none" } },
+        { "id": "jitter", "label": "지수 백오프 + 전체 지터", "series": 3, "values": { "base": 1, "factor": 2, "cap": 32, "maxRetries": 6, "jitter": "full" } },
+        { "id": "equal", "label": "지수 백오프 + 반반 지터", "series": 4, "values": { "base": 1, "factor": 2, "cap": 32, "maxRetries": 6, "jitter": "equal" } }
+      ]
+    },
+    "scenarios": {
+      "label": "상황",
+      "items": [
+        { "id": "outage", "label": "서버 3초 멈춤", "note": "200명이 처음 0.5초 안에 첫 요청을 보내요.", "values": { "clients": 200, "spreadSec": 0.5, "downSec": 3, "capacity": 40 } },
+        { "id": "normal", "label": "평소", "note": "40명이 2초에 걸쳐 첫 요청을 보내요.", "values": { "clients": 40, "spreadSec": 2, "downSec": 0, "capacity": 40 } },
+        { "id": "burst", "label": "순간 폭주", "note": "400명이 0.5초 안에 한꺼번에 보내요.", "values": { "clients": 400, "spreadSec": 0.5, "downSec": 0, "capacity": 40 } }
+      ]
+    },
+    "start": { "scenario": "outage", "preset": "fixed" },
+    "apparatus": {
+      "title": "재생 장치",
+      "label": "클라이언트 점이 서버로 요청을 보내는 모형",
+      "unit": "초",
+      "step": 0.1,
+      "keyStep": 1,
+      "speeds": [1, 4],
+      "speed": 4,
+      "note": "날아가는 점은 눈으로 보라고 넣었어요. 모형의 네트워크 지연은 0이에요.",
+      "covers": [1, 2, 3]
+    },
+    "metrics": [
+      { "key": "served", "label": "성공", "unit": "명", "mark": "ok", "better": "up" },
+      { "key": "gaveUp", "label": "포기", "unit": "명", "mark": "giveup", "better": "down" },
+      { "key": "calls", "label": "총 호출", "unit": "번", "better": "down" },
+      { "key": "peakAfterUpPerSec", "label": "돌아온 뒤 최대 부하", "unit": "/초", "better": "down" },
+      { "key": "p50DoneSec", "label": "절반 성공 시각", "unit": "초", "decimals": 1, "better": "down" }
+    ],
+    "charts": [
+      { "id": "load", "kind": "time", "title": "(가) 시간별 부하", "sub": "1초 동안 서버에 닿은 요청 수예요.", "xLabel": "초", "unit": "번",
+        "views": [{ "label": "앞 25초", "upTo": 25 }, { "label": "70초 전체", "upTo": 70 }],
+        "table": { "label": "표로 보기(0–24초)", "rows": 25 }, "covers": [1, 2] },
+      { "id": "dist", "kind": "bars", "title": "(나) 성공까지 걸린 시간", "sub": "처음 보낸 때부터 성공까지예요. 구간 폭은 두 배씩 넓어요.", "xLabel": "성공까지 걸린 시간(초)", "unit": "명", "covers": [3] }
+    ],
+    "tasks": {
+      "title": "해 보기 과제",
+      "covers": [1, 2, 3],
+      "items": [
+        {
+          "title": "지터를 끄고 사용자를 1,000명으로",
+          "text": "서버 3초 멈춤과 지수 백오프에서 사용자만 200명에서 1,000명으로 늘려요.",
+          "from": { "scenario": "outage", "preset": "exp" },
+          "set": { "values": { "clients": 1000 } },
+          "answer": "파도가 같은 순간에 솟아요. 1,000명 가운데 {served}명만 성공하고 {gaveUp}명이 포기해요. 돌아온 뒤 최대 부하는 {peakAfterUpPerSec}/초예요."
+        },
+        {
+          "title": "지수 백오프에서 지터만 켜기",
+          "text": "서버 3초 멈춤과 지수 백오프에서 지터를 전체로 바꿔요. 흐린 선이 지터 없는 결과예요.",
+          "from": { "scenario": "outage", "preset": "exp" },
+          "set": { "preset": "jitter" },
+          "answer": "돌아온 뒤 최대 부하가 {from.peakAfterUpPerSec}/초에서 {peakAfterUpPerSec}/초로 내려가요. 성공은 {from.served}명에서 {served}명으로 늘어요. 다만 첫 1초에는 지터 쪽이 {firstSecLoad}번으로 더 자주 두드려요."
+        },
+        {
+          "title": "평소 상황에서 방식 바꿔 보기",
+          "text": "평소 상황에서 고정 간격을 지수 백오프 + 전체 지터로 바꿔요.",
+          "from": { "scenario": "normal", "preset": "fixed" },
+          "set": { "preset": "jitter" },
+          "answer": "두 결과가 겹쳐요. 실패가 없어서 둘 다 성공 {served}명, 총 호출 {calls}번이에요. 다시 보내는 방식은 실패가 생길 때만 차이를 내요."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--@@TITLE@@--></title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@COMMON_CSS@@*/
+/* story (①): picture book. Wide: text cards on the left scroll past a sticky stage on the right. Narrow (<900px): the stage sticks on top, cards pass below. */
+.st-hint { margin-bottom: -12px; }
+.st-story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+.st-steps { grid-column: 1; grid-row: 1; min-width: 0; }
+.st-stage-col { grid-column: 2; grid-row: 1; position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); min-width: 0; z-index: 2; }
+.st-step { min-height: 82vh; display: flex; align-items: center; padding-block: 24px; }
+.st-step:first-child { min-height: 70vh; align-items: flex-start; padding-top: 8px; }
+.st-step:last-child { min-height: 92vh; }
+.st-card { display: grid; gap: 12px; max-width: 34em; min-width: 0; color: var(--muted); transition: color 300ms var(--ease); }
+.st-step.is-active .st-card { color: var(--text); }
+.st-num { font-size: 13px; font-weight: 650; letter-spacing: .04em; color: var(--muted); }
+.st-card h2 { font-size: 22px; }
+.st-card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.st-note { border-left: 3px solid var(--border); padding: 2px 0 2px 12px; font-size: 14.5px; }
+.st-step.is-active .st-note { border-left-color: var(--accent); }
+
+.st-stage {
+  position: relative; margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+}
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.st-title { font-size: 15px; font-weight: 650; min-width: 0; }
+.st-nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.st-nav button {
+  font-size: 12px; font-weight: 650; width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.st-nav button:hover { border-color: var(--muted); color: var(--text); }
+.st-nav button[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.st-progress { position: relative; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; flex: none; }
+.st-progress span { display: block; height: 100%; width: 0; background: var(--accent); }
+.st-progress i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); }
+.st-draw { display: grid; gap: 10px; min-width: 0; min-height: 0; }
+.st-draw:empty { display: none; }
+.st-legend { font-size: 12.5px; }
+.st-legend svg { width: 12px; height: 12px; flex: none; }
+.st-legend svg[viewBox="0 0 16 12"] { width: 16px; }
+.lg-idle { fill: var(--muted); }
+.lg-dash { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 4 3; }
+.lg-band { background: var(--band-alert); border: 1px solid var(--fail); }
+.lg-s1 { background: var(--s1); } .lg-s2 { background: var(--s2); } .lg-s3 { background: var(--s3); }
+.lg-s4 { background: var(--s4); } .lg-s5 { background: var(--s5); } .lg-s6 { background: var(--s6); }
+
+/* drawing parts the model can use (classes on elements it makes with h.svg / h.el) */
+.st-svg { width: 100%; height: auto; max-height: 34vh; display: block; touch-action: pan-y; }
+.st-svg.is-short { max-height: 21vh; }
+.st-svg text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.st-svg .t-strong, .st-svg .st-lbl { fill: var(--text); font-weight: 650; }
+.st-svg .t-strong { font-size: 12px; }
+.st-grid line { stroke: var(--border); stroke-width: 1; }
+.st-axis { stroke: var(--muted); stroke-width: 1; }
+.st-ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+.st-band { fill: var(--band-alert); }
+.st-bar { fill: var(--series, var(--s1)); transition: fill 400ms var(--ease), opacity 200ms var(--ease); }
+.st-bar.is-future { opacity: .28; }
+.st-bar.is-hl { opacity: 1; stroke: var(--text); stroke-width: 1; }
+.st-line { fill: none; stroke: var(--series, var(--s1)); stroke-width: 2; }
+.st-area { fill: var(--series, var(--s1)); opacity: .22; }
+.st-pt { fill: var(--series, var(--s1)); }
+.st-now line { stroke: var(--text); stroke-width: 1.5; }
+.st-now text { fill: var(--text); font-weight: 650; }
+.st-hit { fill: transparent; cursor: crosshair; }
+.st-svg.has-focus [data-part] { opacity: .14; transition: opacity 300ms var(--ease); }
+.st-svg.has-focus [data-part].is-on { opacity: 1; }
+.st-mark circle.c { fill: var(--muted); transition: fill 300ms var(--ease), r 300ms var(--ease); }
+.st-mark path.x { stroke: var(--fail); stroke-width: 2; stroke-linecap: round; opacity: 0; transition: opacity 300ms var(--ease); }
+.st-mark rect.g { fill: var(--giveup); opacity: 0; transition: opacity 300ms var(--ease); }
+.st-mark[data-s="ok"] circle.c { fill: var(--ok); r: 5px; }
+.st-mark[data-s="fail"] circle.c, .st-mark[data-s="giveup"] circle.c { fill: transparent; }
+.st-mark[data-s="fail"] path.x, .st-mark[data-s="giveup"] rect.g { opacity: 1; }
+.st-metrics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+.st-metrics > div { min-width: 0; border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; }
+.st-metrics dt { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.st-metrics dd { margin: auto 0 0; padding-top: 2px; font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.st-metrics dd small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.st-caption { font-size: 13px; color: var(--muted); }
+
+/* in-text controls */
+.st-controls { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.st-toggle {
+  display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; min-height: 36px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 14px 6px 6px; cursor: pointer;
+}
+.st-toggle:hover { border-color: var(--muted); }
+.st-knob { width: 36px; height: 20px; border-radius: 999px; background: var(--giveup); position: relative; flex: none; transition: background 300ms var(--ease); }
+.st-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform 300ms var(--ease); }
+.st-toggle[aria-pressed="true"] .st-knob { background: var(--accent); }
+.st-toggle[aria-pressed="true"] .st-knob::after { transform: translateX(16px); }
+.st-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; min-width: 0; max-width: 100%; }
+.st-chips.is-formula { font-family: var(--mono); font-size: 15px; padding: 8px 10px; background: var(--sunk); border: 1px solid var(--border); border-radius: 10px; }
+.st-chip {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; min-height: 32px;
+  padding: 2px 8px; cursor: pointer; transition: background 250ms var(--ease), border-color 250ms var(--ease), color 250ms var(--ease);
+}
+.st-chip:hover { border-color: var(--muted); }
+.st-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.st-plain { color: var(--muted); padding: 0 2px; }
+.st-chip-note { font-size: 14.5px; color: var(--text); }
+.st-toggle-hint, .st-chip-note { display: grid; gap: 4px; }
+
+@media (max-width: 899px) {
+  .st-hint { margin-bottom: -16px; }
+  .st-story { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .st-stage-col { grid-column: 1; grid-row: 1; top: calc(4px + env(safe-area-inset-top, 0px)); z-index: 10; background: var(--bg); padding-block: 4px 8px; }
+  .st-steps { grid-column: 1; grid-row: 2; }
+  .st-stage { padding: 10px 12px 12px; gap: 7px; max-height: none; }
+  .st-title { font-size: 14px; }
+  .st-nav button { width: 28px; height: 28px; }
+  .st-svg { max-height: 23vh; }
+  .st-svg.is-short { max-height: 14vh; }
+  .st-svg text { font-size: 10px; }
+  .st-svg .t-strong { font-size: 11px; }
+  .st-metrics { gap: 6px; }
+  .st-metrics dt { font-size: 11px; }
+  .st-metrics dd { font-size: 16px; }
+  .st-step, .st-step:first-child { min-height: 64vh; align-items: flex-start; padding-block: 20px; }
+  .st-step:last-child { min-height: 80vh; }
+  .st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: none; }
+  .st-card h2 { font-size: 19px; }
+  .st-chips.is-formula { font-size: 14px; padding: 6px 8px; }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .st-svg { max-height: 27vh; }
+  .st-svg.is-short { max-height: 17vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-stage *, .st-card, .st-card * { transition: none !important; transition-delay: 0s !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<!--@@FRAME_TOP@@-->
+<main id="viz-stage" class="stage">
+<!--@@STAGE@@-->
+</main>
+<!--@@FRAME_BOTTOM@@-->
+</div>
+<script type="application/json" id="viz-data">/*@@DATA@@*/</script>
+<script type="application/json" id="viz-scenes">/*@@SCENES@@*/</script>
+<script>
+/*@@MODEL@@*/
+</script>
+<script>
+/*@@COMMON_JS@@*/
+/*@@ENGINE@@*/
+(() => {
+  'use strict';
+  const ST = DATA.stage;
+  const N = ST.scenes.length;
+  const $ = (id) => document.getElementById(id);
+  const stage = $('st-stage');
+  const draw = $('st-draw');
+  const fill = $('st-fill');
+  const col = document.querySelector('.st-stage-col');
+  const steps = Array.from(document.querySelectorAll('.st-step'));
+  const navBtns = Array.from(document.querySelectorAll('.st-nav button[data-go]'));
+  const titleSpans = Array.from(document.querySelectorAll('#st-title > [data-n]'));
+  const legend = document.querySelector('.st-legend');
+  const legendScenes = legend && legend.dataset.scenes ? legend.dataset.scenes.split(' ').map(Number) : null;
+  const narrow = window.matchMedia('(max-width: 899px)');
+  const SMALL_BELOW = ST.smallBelow || 540;
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const model = typeof MODEL !== 'undefined' && MODEL && typeof MODEL.render === 'function' ? MODEL : null;
+
+  const controls = {};
+  ST.scenes.forEach((s) => (s.controls || []).forEach((c) => {
+    if (!(c.key in controls)) controls[c.key] = c.type === 'toggle' ? c.value !== false : (c.value || '');
+  }));
+
+  /* ---------- helpers handed to the model ---------- */
+  const COLOR_ATTRS = new Set(['fill', 'stroke', 'stop-color', 'color']);
+  function setAttrs(node, attrs) {
+    for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'text') node.textContent = String(v);
+      else if (COLOR_ATTRS.has(k) && /var\(/.test(String(v))) node.style.setProperty(k, String(v));
+      else node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+  const morphs = new Map();
+  const hovers = new Set();
+  const h = {
+    data: ST,
+    get small() { return state.small; },
+    get controls() { return { ...controls }; },
+    reduced: () => Viz.reduced(),
+    svg(tag, attrs = {}, parent) { const n = setAttrs(document.createElementNS(SVGNS, tag), attrs); if (parent) parent.appendChild(n); return n; },
+    el(tag, attrs = {}, parent) { const n = setAttrs(document.createElement(tag), attrs); if (parent) parent.appendChild(n); return n; },
+    clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; },
+    series: (i) => `var(--s${((Math.max(1, i) - 1) % 6) + 1})`,
+    color: (name) => `var(--${name})`,
+    fmt: (x, d = 0) => (x == null || Number.isNaN(Number(x)) ? '–' : Number(x).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d })),
+    esc: Viz.esc,
+    clamp: (x, a, b) => Math.max(a, Math.min(b, x)),
+    ease: (t) => 1 - Math.pow(1 - t, 3),
+    tween(dur, step) {
+      if (Viz.reduced() || !(dur > 0)) { step(1); return () => {}; }
+      let alive = true;
+      const t0 = performance.now();
+      const tick = (now) => {
+        if (!alive) return;
+        const t = Math.min(1, (now - t0) / dur);
+        step(h.ease(t));
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      return () => { alive = false; };
+    },
+    morph(key, target, paint, dur = 480) {
+      const prev = morphs.get(key);
+      const to = Array.from(target);
+      if (prev && prev.cancel) prev.cancel();
+      if (!prev || prev.now.length !== to.length) { morphs.set(key, { now: to.slice() }); paint(to); return; }
+      const from = prev.now.slice();
+      const rec = { now: from.slice() };
+      morphs.set(key, rec);
+      rec.cancel = h.tween(dur, (e) => {
+        rec.now = from.map((f, i) => f + (to[i] - f) * e);
+        paint(e === 1 ? to : rec.now);
+      });
+    },
+    morphValue(key) { const r = morphs.get(key); return r ? r.now.slice() : null; },
+    mark(parent, x, y, r = 2.6) {
+      const g = h.svg('g', { class: 'st-mark', transform: `translate(${x} ${y})`, 'data-s': 'idle' }, parent);
+      const s = r * 1.4;
+      h.svg('circle', { class: 'c', r }, g);
+      h.svg('path', { class: 'x', d: `M${-s},${-s}L${s},${s}M${s},${-s}L${-s},${s}` }, g);
+      h.svg('rect', { class: 'g', x: -s, y: -s, width: 2 * s, height: 2 * s, rx: 1.5 }, g);
+      return g;
+    },
+    setMark(g, s, delayMs = 0) {
+      if (g.dataset.s === s) return;
+      const d = Viz.reduced() || !delayMs ? '' : `${Math.round(delayMs)}ms`;
+      for (const c of g.children) c.style.transitionDelay = d;
+      g.dataset.s = s;
+    },
+    focusParts(svgEl, part) {
+      svgEl.classList.toggle('has-focus', !!part);
+      svgEl.querySelectorAll('[data-part]').forEach((g) => g.classList.toggle('is-on', !!part && g.getAttribute('data-part').split(' ').includes(part)));
+    },
+    hover(svgEl, opts) {
+      let idx = -1;
+      const show = (i) => {
+        const r = opts.at(i);
+        if (!r) return;
+        idx = i;
+        const ctm = svgEl.getScreenCTM();
+        const pt = ctm ? new DOMPoint(r.x, r.y).matrixTransform(ctm) : { x: 0, y: 0 };
+        Viz.chartTip.show(r.html, pt.x, pt.y);
+        if (opts.pick) opts.pick(i);
+      };
+      const hide = () => {
+        if (idx < 0) return;
+        idx = -1;
+        Viz.chartTip.hide();
+        if (opts.pick) opts.pick(-1);
+      };
+      const idxOf = (e) => { const t = e.target && e.target.closest ? e.target.closest('[data-i]') : null; return t ? Number(t.getAttribute('data-i')) : null; };
+      svgEl.setAttribute('tabindex', '0');
+      svgEl.addEventListener('pointerover', (e) => { const i = idxOf(e); if (i != null) show(i); });
+      svgEl.addEventListener('pointerdown', (e) => { const i = idxOf(e); if (i != null) show(i); });
+      svgEl.addEventListener('pointerleave', hide);
+      svgEl.addEventListener('blur', hide);
+      svgEl.addEventListener('keydown', (e) => {
+        const n = typeof opts.count === 'function' ? opts.count() : opts.count;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const d = e.key === 'ArrowRight' ? 1 : -1;
+          const from = idx < 0 ? (d > 0 ? -1 : n) : idx;
+          show(Math.max(0, Math.min(n - 1, from + d)));
+        } else if (e.key === 'Escape') hide();
+      });
+      const api = { show, hide, get index() { return idx; } };
+      hovers.add(api);
+      return api;
+    },
+    hideTips() { hovers.forEach((x) => x.hide()); Viz.chartTip.hide(); },
+  };
+
+  /* ---------- scene state + render ---------- */
+  const state = { n: 0, p: -1, small: null, title: '' };
+  const drawWidth = () => draw.clientWidth || stage.clientWidth || window.innerWidth;
+  function render(why, prev) {
+    if (!model) return;
+    const p = Viz.reduced() ? 1 : state.p;
+    model.render(state.n, p, { ...controls }, h, { why, prev: prev || state.n, scenes: N });
+    if (typeof model.title === 'function') setTitle(model.title(state.n, { ...controls }));
+  }
+  function setTitle(text) {
+    const span = titleSpans[state.n - 1];
+    if (!span) return;
+    if (span.dataset.orig == null) span.dataset.orig = span.innerHTML;
+    if (typeof text === 'string' && text) span.textContent = `장면 ${state.n} · ${text}`;
+    else span.innerHTML = span.dataset.orig;
+    state.title = span.textContent;
+  }
+  function enter(n) {
+    const prev = state.n;
+    state.n = n;
+    stage.dataset.scene = String(n);
+    titleSpans.forEach((s, i) => { s.hidden = i !== n - 1; });
+    state.title = titleSpans[n - 1] ? titleSpans[n - 1].textContent : '';
+    navBtns.forEach((b) => (Number(b.dataset.go) === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+    steps.forEach((s, i) => s.classList.toggle('is-active', i === n - 1));
+    if (legend && legendScenes && legendScenes.length) legend.hidden = !legendScenes.includes(n);
+    h.hideTips();
+    return prev;
+  }
+
+  /* ---------- scroll driver ---------- */
+  function readLine() {
+    const vh = window.innerHeight;
+    if (narrow.matches) { const b = col.getBoundingClientRect().bottom; return b + (vh - b) * 0.4; }
+    return vh * 0.5;
+  }
+  function measure() {
+    const line = readLine();
+    let idx = 0;
+    let p = 0;
+    for (let i = 0; i < steps.length; i += 1) {
+      const r = steps[i].getBoundingClientRect();
+      if (line >= r.top) { idx = i; p = Math.max(0, Math.min(1, (line - r.top) / Math.max(1, r.height))); }
+    }
+    if (line < steps[0].getBoundingClientRect().top) p = 0;
+    return { n: idx + 1, p: Math.round(p * 1000) / 1000 };
+  }
+  function update(why) {
+    const m = measure();
+    let reason = why;
+    let prev = state.n;
+    if (m.n !== state.n) { prev = enter(m.n); reason = why === 'init' ? 'init' : 'scene'; }
+    const moved = m.p !== state.p;
+    state.p = m.p;
+    if (reason !== 'scroll' || moved) render(reason, prev);
+    fill.style.width = `${(Math.max(0, Math.min(1, (m.n - 1 + m.p) / N)) * 100).toFixed(2)}%`;
+  }
+  let queued = false;
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update('scroll'); }); } };
+
+  function offsetFor(step) {
+    const vh = window.innerHeight;
+    return narrow.matches ? col.getBoundingClientRect().height + 12 : vh * 0.5 - Math.min(step.getBoundingClientRect().height * 0.45, vh * 0.3);
+  }
+  function setMargins() {
+    steps.forEach((s) => { s.style.scrollMarginTop = `${Math.max(0, Math.round(offsetFor(s) - 2))}px`; });
+  }
+  function go(n, instant) {
+    const target = steps[n - 1];
+    if (!target) return;
+    const top = window.scrollY + target.getBoundingClientRect().top - offsetFor(target) + 2;
+    window.scrollTo({ top, behavior: instant || Viz.reduced() ? 'auto' : 'smooth' });
+    if (instant || Viz.reduced()) update('scroll');
+  }
+  function sceneOf(node) { const s = node.closest('.st-step'); return s ? Number(s.dataset.n) : state.n; }
+
+  navBtns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.go))));
+
+  /* ---------- in-text controls ---------- */
+  document.querySelectorAll('.st-toggle').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.key;
+    controls[key] = !controls[key];
+    const on = controls[key];
+    document.querySelectorAll(`.st-toggle[data-key="${key}"]`).forEach((x) => {
+      x.setAttribute('aria-pressed', String(on));
+      x.querySelectorAll('[data-v]').forEach((s) => { s.hidden = (s.dataset.v === 'on') !== on; });
+    });
+    document.querySelectorAll(`.st-toggle-hint[data-key="${key}"] [data-v]`).forEach((s) => { s.hidden = (s.dataset.v === 'on') !== on; });
+    const n = sceneOf(b);
+    if (n !== state.n) go(n);
+    render('control');
+  }));
+  document.querySelectorAll('.st-chip').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.key;
+    controls[key] = controls[key] === b.dataset.id ? '' : b.dataset.id;
+    const v = controls[key];
+    document.querySelectorAll(`.st-chip[data-key="${key}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.id === v)));
+    document.querySelectorAll(`.st-chip-note[data-key="${key}"] [data-for]`).forEach((s) => {
+      const has = !!document.querySelector(`.st-chip-note[data-key="${key}"] [data-for="${v}"]`);
+      s.hidden = s.dataset.for !== (has ? v : '');
+    });
+    const n = sceneOf(b);
+    if (n !== state.n) go(n);
+    render('control');
+  }));
+
+  /* ---------- size ---------- */
+  function checkSize(force) {
+    const small = drawWidth() < SMALL_BELOW;
+    if (small === state.small && !force) return false;
+    state.small = small;
+    stage.classList.toggle('is-small', small);
+    return true;
+  }
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', () => {
+    h.hideTips();
+    setMargins();
+    if (checkSize()) {
+      if (model && typeof model.resize === 'function') model.resize(state.small, h);
+      update('resize');
+    } else queue();
+  });
+  const onMotion = () => render('motion');
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm.addEventListener) rm.addEventListener('change', onMotion);
+  if (narrow.addEventListener) narrow.addEventListener('change', () => { window.dispatchEvent(new Event('resize')); });
+  window.addEventListener('hashchange', () => { const n = Viz.sceneFromHash(); if (n && n <= N) go(n, true); });
+
+  /* ---------- start ---------- */
+  checkSize(true);
+  if (model && typeof model.mount === 'function') model.mount(draw, h);
+  setMargins();
+  update('init');
+  const openHash = () => { const n = Viz.sceneFromHash(); if (n && n <= N) go(n, true); };
+  openHash();
+  window.addEventListener('load', () => { setMargins(); openHash(); });
+
+  Viz.addChecks(() => [
+    { name: '장면 카드 수', want: N, got: steps.length },
+    { name: '장면 바로 가기 단추 수', want: N, got: navBtns.length },
+  ]);
+  window.__vizStory = {
+    state: () => ({ n: state.n, p: Viz.reduced() ? 1 : state.p, small: state.small, title: state.title, controls: { ...controls }, progress: fill.style.width }),
+    go: (n) => go(n, true),
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1119 @@
+<title>재시도 한 번 분해도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* ④ anatomy: one block on a dashed assembly axis; a slider pulls it apart into numbered layers with flow arrows in the gaps */
+.anat { display: grid; gap: 18px; }
+.anat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.explode { display: grid; grid-template-columns: auto minmax(120px, 260px) auto; align-items: center; gap: 10px; min-width: 0; }
+.explode label { font-weight: 600; font-size: 14px; }
+.explode input { width: 100%; accent-color: var(--accent); margin: 0; }
+.explode .ends { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
+.toggles legend { float: left; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; margin-right: 6px; padding: 0; }
+.toggles label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; min-height: 32px; }
+.toggles input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+.assembly { position: relative; min-height: 80px; }
+.axis { position: absolute; left: 21px; top: -8px; bottom: -8px; width: 0; border-left: 1.5px dashed var(--border); }
+.layer { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--lc, var(--border)); border-radius: var(--r); }
+.layer.off { background: var(--bg); border-style: dashed; border-left-style: solid; }
+.layer.off .layer-body { visibility: hidden; }
+.layer-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px 12px 10px; min-height: 56px; }
+.callout { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--text); color: var(--bg); flex: none; }
+.layer.off .callout { background: var(--muted); }
+.layer-name h2 { font-size: 16px; }
+.layer-name .sub { display: block; font-size: 13px; color: var(--muted); }
+.layer-head .state { font-size: 12px; color: var(--muted); }
+.layer-body { padding: 0 16px 18px 42px; }
+.layer-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.flow { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding-left: 8px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.flow svg { flex: none; color: var(--text); }
+.flow b { color: var(--text); font-weight: 600; }
+.cover { position: absolute; left: 0; right: 0; top: 0; z-index: 9; border-radius: var(--r); background: var(--surface); border: 1.5px solid var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 14px 16px 14px 10px;
+  box-shadow: 0 5px 0 -1px var(--surface), 0 5px 0 0 var(--border), 0 10px 0 -1px var(--surface), 0 10px 0 0 var(--border); }
+.cover .callout { background: var(--accent); color: var(--surface); }
+.cover-text { display: grid; gap: 6px; min-width: 0; }
+.cover h2 { font-size: 16px; }
+.cover p { font-size: 14px; color: var(--muted); }
+.parts { font-family: var(--mono); font-size: 14px; line-height: 2; color: var(--text) !important; overflow-wrap: anywhere; word-break: break-all; }
+.part { padding: 1px 2px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.part-layer { background: color-mix(in srgb, var(--lc) 16%, transparent); box-shadow: inset 0 -3px 0 var(--lc); }
+.part-btn { cursor: pointer; }
+.part-btn:not(.part-layer) { font-weight: 700; padding-inline: 4px; box-shadow: inset 0 -2px 0 var(--muted); }
+.part-btn:hover { box-shadow: inset 0 -3px 0 var(--accent); }
+.part.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.code { font-family: var(--mono); font-size: 13.5px; line-height: 1.7; background: var(--sunk); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln { display: block; min-height: 1.7em; }
+.code .dim { color: var(--muted); }
+.code .warn { font-weight: 700; text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.code strong { font-weight: 700; }
+.code .ln-btn { border: 0; background: transparent; padding: 0 4px; margin: 0 -4px; border-radius: 4px; font: inherit; text-align: left; cursor: pointer; color: inherit; width: calc(100% + 8px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln-btn:hover, .code .ln-btn.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.code .ln-hint { font-family: var(--font); font-size: 11px; color: var(--muted); margin-left: 10px; text-decoration: underline; white-space: nowrap; }
+.code .tag { display: inline-block; font-family: var(--font); font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 8px; border-radius: 999px; border: 1px solid var(--accent); line-height: 1.5; }
+.blk-text { font-size: 14px; }
+.notes { display: grid; gap: 8px; font-size: 14px; margin: 0; padding: 0; list-style: none; }
+.notes li { display: grid; grid-template-columns: minmax(4.6em, auto) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.notes code { font-weight: 700; }
+.pick { display: grid; gap: 6px; }
+.pick > span { font-size: 13px; color: var(--muted); }
+.pseg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
+.pseg button { border: 0; background: transparent; padding: 5px 11px; min-height: 32px; cursor: pointer; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pseg button + button { border-left: 1px solid var(--border); }
+.pseg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.pseg button:focus-visible { outline-offset: -3px; }
+
+.formula { font-family: var(--mono); font-size: 15px; line-height: 2.1; display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+.formula .lead-in { margin-right: .5ch; color: var(--muted); }
+.formula .tok { white-space: pre; border-radius: 4px; }
+.formula button.tok { border: 0; padding: 2px 3px; font: inherit; cursor: pointer; background: var(--sunk); box-shadow: inset 0 -2px 0 var(--border); color: inherit; transition: background-color .2s var(--ease), color .2s var(--ease); }
+.formula button.tok:hover { box-shadow: inset 0 -2px 0 var(--accent); }
+.formula .tok.on { background: var(--accent); color: var(--surface); box-shadow: none; }
+.piece-note { position: relative; margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--border); font-size: 14px; }
+.piece-note::before { content: ""; position: absolute; top: -7px; left: var(--px, 24px); width: 12px; height: 12px; background: var(--sunk); border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: rotate(45deg); transition: left .3s var(--ease); }
+.piece-note b { display: block; font-size: 13px; margin-bottom: 2px; }
+.piece-note .g { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.cover .piece-note { color: var(--text); }
+.readout { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.readout li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+.readout li.has-btn { padding: 0; }
+.readout .ro-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; font-size: 14px; }
+.readout .ro-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.readout code { overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.readout .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.readout li.res { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 8px; }
+.readout li.res .v { font-size: 17px; }
+
+.chart-box { display: grid; gap: 4px; min-width: 0; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.chart-head h3 { font-size: 14px; }
+.btn-sm { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+.chart-legend { font-size: 12px; }
+.chart-legend i { display: inline-block; flex: none; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart text.lbl, .chart .lbl text { fill: var(--text); font-weight: 600; }
+.chart .grid { stroke: var(--grid); }
+.chart [data-focus] { transition: opacity .3s var(--ease); }
+.chart [data-focus].dim { opacity: .14; }
+.chart [data-focus-label] { opacity: 0; transition: opacity .3s var(--ease); }
+.chart [data-focus-label].lit { opacity: 1; }
+.chart [data-set] { cursor: pointer; }
+.chart-foot { font-size: 12px; color: var(--muted); }
+
+.demo { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 10px; background: var(--sunk); min-width: 0; }
+.demo h3 { font-size: 14px; }
+.demo-lead { font-size: 13px; color: var(--muted); }
+.demo-stage { display: grid; grid-template-columns: 82px minmax(0, 1fr) 118px; align-items: stretch; min-height: 140px; }
+.party { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px; font-size: 12px; display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.party b { font-size: 12.5px; }
+.party > span { color: var(--muted); }
+.ledger { font-family: var(--mono); font-size: 11px; display: grid; gap: 2px; min-height: 2.6em; }
+.ledger .row { padding: 1px 4px; border-radius: 3px; background: var(--sunk); overflow-wrap: anywhere; transition: background-color .3s var(--ease); }
+.ledger .row.flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.count { font-size: 12px; color: var(--text) !important; }
+.count .num { font-size: 18px; font-weight: 700; }
+.count.bad .num { text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.track { position: relative; min-width: 0; overflow: hidden; }
+.track::before, .track::after { content: ""; position: absolute; left: 6px; right: 6px; border-top: 1.5px dashed var(--border); }
+.track::before { top: 34%; }
+.track::after { top: 70%; }
+.env { position: absolute; left: 4px; top: calc(34% - 12px); height: 24px; max-width: calc(100% - 8px); padding: 0 8px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--text); font-size: 11px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: transform .5s var(--ease), opacity .3s var(--ease); }
+.env.lane-b { top: calc(70% - 12px); border-color: var(--muted); }
+.env.ok { border-color: var(--ok); }
+.env.fail { border-color: var(--fail); }
+.demo-out { font-size: 13px; min-height: 2.8em; }
+.demo-out .say { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
+.demo-ctrl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.demo-switch { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.demo-switch input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+@media (max-width: 900px) {
+  .layer-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .explode { grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  .explode .ends { display: none; }
+  .layer-body { padding: 0 12px 16px 12px; }
+  .axis { display: none; }
+  .formula { font-size: 14px; }
+  .code { font-size: 12px; }
+  .demo-stage { grid-template-columns: 74px minmax(0, 1fr) 100px; }
+  .party { padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .env, .piece-note::before, .formula button.tok, .chart [data-focus], .chart [data-focus-label] { transition: none; }
+}
+</style>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="anatomy"><b>형식 ④</b> 분해도형</span>
+<span class="reason" id="viz-reason" data-kind="auto">부분과 층이 있는 개념이라 분해도형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">지수 백오프와 지터</h1>
+<p class="lead" id="viz-definition">실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고(<span class="term" data-term="backoff" tabindex="0">지수 백오프</span>) 조금씩 흩뜨리는(<span class="term" data-term="jitter" tabindex="0">지터</span>) 방법이에요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>재시도 한 번을 이루는 세 층: 받은 응답, 대기 계산, 다시 보내는 요청</li><li>대기 계산식의 조각 다섯 개가 대기 시간을 각각 어떻게 바꾸는지</li><li>다시 보내는 요청에 같은 <span class="term" data-term="idem" tabindex="0">멱등 키</span>를 다는 까닭</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<section class="anat" id="scene-1" aria-labelledby="anat-title">
+<h2 id="anat-title" class="sr-only">재시도 한 번 분해도</h2>
+<div class="anat-controls panel">
+<div class="explode"><label for="anat-explode">분해</label><input type="range" id="anat-explode" min="0" max="100" step="1" value="100"><span class="ends" aria-hidden="true">0 조립 · 1 분해</span></div>
+<button type="button" class="btn" id="anat-toggle" data-assemble="조립해 보기" data-disassemble="분해해 보기">조립해 보기</button>
+<fieldset class="toggles"><legend>층</legend><label><input type="checkbox" data-show="0" checked><span>응답</span></label><label><input type="checkbox" data-show="1" checked><span>계산</span></label><label><input type="checkbox" data-show="2" checked><span>요청</span></label></fieldset>
+</div>
+<div class="assembly" id="anat-assembly" data-off="꺼짐">
+<div class="axis" aria-hidden="true"></div>
+<article class="layer" id="scene-2" data-layer="0" style="--lc: var(--s1)" aria-labelledby="ly-t0"><div class="layer-head"><span class="callout num">1</span><div class="layer-name"><h2 id="ly-t0">받은 응답</h2><span class="sub">요청 3에 서버가 돌려준 것이에요</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-code" data-note-host="n0-0"><pre class="code" aria-label="받은 HTTP 응답"><span class="ln warn"><strong>HTTP/1.1</strong> 429 Too Many Requests</span><button type="button" class="ln ln-btn" data-piece="max" data-when="ra" aria-pressed="false"><strong>Retry-After:</strong> <span class="var" data-var="ra">2</span><span class="ln-hint">식에서 보기</span></button><span class="ln dim" data-unless="ra">(Retry-After 머리글 없음)</span><span class="ln">Content-Type: application/json</span><span class="ln"> </span><span class="ln">{&quot;error&quot;: &quot;rate_limited&quot;,</span><span class="ln"> &quot;message&quot;: &quot;Too many requests. Slow down.&quot;}</span></pre><div class="piece-note" data-note="n0-0" hidden aria-live="polite"></div></div></div><div class="col"><ul class="blk notes"><li><code>429</code><span><span class="term" data-term="s429" tabindex="0">429</span>(너무 많이 보냈다는 응답)는 천천히 보내라는 뜻이에요. 서버가 처리하기 전에 거절했어요.</span></li><li><code>Retry-After</code><span><span class="term" data-term="retry-after" tabindex="0">Retry-After</span>(다시 올 때를 알리는 머리글)는 서버의 부탁이에요. 줄을 누르면 식의 바닥 조각이 켜져요.</span></li><li><code>본문</code><span>사람이 읽을 설명이에요. 계산에는 쓰지 않아요.</span></li></ul><div class="blk pick"><span id="ch-0-2">서버가 보낸 <code>Retry-After</code> 바꿔 보기</span><div class="pseg" role="group" aria-labelledby="ch-0-2"><button type="button" data-choice="ra" data-value="0" aria-pressed="false">머리글 없음</button><button type="button" data-choice="ra" data-value="2" aria-pressed="true">2초</button><button type="button" data-choice="ra" data-value="10" aria-pressed="false">10초</button></div></div></div></div></div></article><div class="flow" data-flow="0"><svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 2 V32" stroke="currentColor" stroke-width="2" fill="none"></path><path d="M7 26 L14 36 L21 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"></path></svg><span><b>응답 → 계산</b> · <code>Retry-After</code> 값과 실패 횟수 n을 넘겨요</span></div><article class="layer" id="scene-3" data-layer="1" style="--lc: var(--s2)" aria-labelledby="ly-t1"><div class="layer-head"><span class="callout num">2</span><div class="layer-name"><h2 id="ly-t1">대기 계산식</h2><span class="sub">얼마나 기다릴지 정해요. 조각을 눌러 봐요.</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-formula" data-note-host="n1-0"><div class="formula" role="group" aria-label="식 조각"><span class="lead-in">wait =</span><button type="button" class="tok" data-piece="max" aria-pressed="false">max(Retry-After, </button><button type="button" class="tok" data-piece="random" aria-pressed="false">random(0, </button><button type="button" class="tok" data-piece="min" aria-pressed="false">min(cap, </button><button type="button" class="tok" data-piece="base" aria-pressed="false">base</button><button type="button" class="tok" data-piece="pow" aria-pressed="false"> × 2ⁿ</button><span class="tok plain">)))</span></div><div class="piece-note" data-note="n1-0" data-intro="1" aria-live="polite"><b>조각을 눌러 봐요</b><span>밑줄 친 조각 다섯 개를 하나씩 눌러 봐요. 옆 그래프에 그 조각이 하는 일만 남아요. 같은 조각을 다시 누르면 처음으로 돌아가요.</span></div></div><div class="blk pick"><span id="ch-1-1">몇 번째 실패 뒤인가요? n은 지금까지 실패한 횟수예요.</span><div class="pseg" role="group" aria-labelledby="ch-1-1"><button type="button" data-choice="n" data-value="0" aria-pressed="false">0</button><button type="button" data-choice="n" data-value="1" aria-pressed="false">1</button><button type="button" data-choice="n" data-value="2" aria-pressed="true">2</button><button type="button" data-choice="n" data-value="3" aria-pressed="false">3</button><button type="button" data-choice="n" data-value="4" aria-pressed="false">4</button><button type="button" data-choice="n" data-value="5" aria-pressed="false">5</button><button type="button" data-choice="n" data-value="6" aria-pressed="false">6</button><button type="button" data-choice="n" data-value="7" aria-pressed="false">7</button></div></div><ol class="blk readout" data-readout="1-2" aria-label="n을 넣어 계산한 과정"></ol></div><div class="col"><div class="blk chart-box"><div class="chart-head"><h3>시도 n별 대기 시간</h3><button type="button" class="btn btn-sm" data-act="reroll">표본 다시 뽑기</button></div><div class="legend chart-legend" data-legend="1-3"></div><div class="chart" data-chart="1-3" data-key="main"></div><p class="chart-foot">세로 눈금은 작은 값이 보이게 제곱근 눈금으로 그렸어요. 칸을 누르면 n이 바뀌어요.</p></div></div></div></div></article><div class="flow" data-flow="1"><svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 2 V32" stroke="currentColor" stroke-width="2" fill="none"></path><path d="M7 26 L14 36 L21 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"></path></svg><span><b>계산 → 요청</b> · <span class="var" data-var="wait2">2</span>초 기다린 뒤 같은 요청을 다시 보내요</span></div><article class="layer" id="scene-4" data-layer="2" style="--lc: var(--s3)" aria-labelledby="ly-t2"><div class="layer-head"><span class="callout num">3</span><div class="layer-name"><h2 id="ly-t2">다시 보내는 요청</h2><span class="sub">요청 4예요. 처음 요청과 내용도 키도 같아요.</span></div><span class="state" data-state></span></div><div class="layer-body"><div class="layer-grid"><div class="col"><div class="blk blk-code" data-note-host="n2-0"><pre class="code" aria-label="다시 보내는 HTTP 요청"><span class="ln"><strong>POST</strong> /v1/bookings/1001/cancel HTTP/1.1</span><span class="ln">Content-Type: application/json</span><button type="button" class="ln ln-btn" data-piece="key" data-action="demo" data-unless="noKey" aria-pressed="false"><strong>Idempotency-Key:</strong> 7f3c…<span class="tag">같은 키</span><span class="ln-hint">누르면 움직여요</span></button><span class="ln dim" data-when="noKey">(Idempotency-Key 없음)</span><span class="ln"> </span><span class="ln">{&quot;reason&quot;: &quot;customer_request&quot;}</span></pre><div class="piece-note" data-note="n2-0" hidden aria-live="polite"></div></div><p class="blk blk-text">보내는 때: 요청 3이 t=2.40초에 429를 받고 <strong><span class="var" data-var="wait2">2</span>초</strong> 뒤예요. 곧 t=<strong><span class="var" data-var="t">4.40</span>초</strong>예요. 대기는 2층 식의 n=2 값이에요.</p></div><div class="col"><div class="blk demo" data-demo="2-2"><h3>같은 키가 하는 일</h3><p class="demo-lead">429와 503은 처리하기 전에 거절한 응답이라 다시 보내도 괜찮아요. 문제는 처리했는지 모를 때예요. 첫 요청은 처리했는데 응답이 사라졌다고 해 봐요.</p><div class="demo-stage"><div class="party party-left"><b>우리 서버</b><span>보내는 쪽</span></div><div class="track" data-track aria-hidden="true"></div><div class="party party-right"><b>받는 쪽 서버</b><span>받은 키</span><div class="ledger" data-ledger></div><span class="count" data-count>취소 처리 <span class="num">0</span>번</span></div></div><p class="demo-out" data-out aria-live="polite">키 줄이나 아래 단추를 누르면 두 요청이 차례로 가요.</p><div class="demo-ctrl"><button type="button" class="btn primary" data-play>▶ 두 번 보내 보기</button><label class="demo-switch"><input type="checkbox" data-switch="noKey">멱등 키 없이 보내기</label></div></div></div></div></div></article>
+<div class="cover" id="anat-cover"><span class="callout num">↻</span><div class="cover-text"><h2>재시도 한 번</h2><p>응답, 계산, 요청이 한 덩어리예요. 분해 손잡이를 밀면 세 층이 벌어져요.</p></div></div>
+</div>
+</section>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>재시도 한 번은 받은 응답, 대기 계산, 다시 보내는 요청의 세 층이에요.</li><li>대기는 <code>base × 2ⁿ</code>으로 늘다가 <code>cap</code>에서 멈춰요. <code>random</code>이 흩뜨리고, <code>Retry-After</code>보다 짧아지지 않아요.</li><li>다시 보내는 요청은 처음과 같은 <span class="term" data-term="idem" tabindex="0">멱등 키</span>를 달아요. 그래야 받는 쪽이 한 번만 처리해요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ <code>Retry-After</code>가 오면 백오프 계산은 필요 없어요.</span><br><span class="fix"><strong>실제 대기는 <code>max(Retry-After, 계산값)</code>이에요.</strong> 계산값이 더 길면 계산값을 따라요.</span></p><p><span class="no">✕ 재시도마다 새 멱등 키를 만들어요.</span><br><span class="fix"><strong>새 키는 새 요청으로 보여요.</strong> 같은 키를 써야 받는 쪽이 같은 요청으로 알아봐요.</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>응답과 요청 내용은 예시예요. 키는 앞부분만 보여요.</li><li>표본 값은 미리 뽑은 수예요. ③ 단계 재생형과 같은 값이에요.</li><li>네트워크 지연과 처리 시간은 0으로 봐요.</li><li><code>base</code> 1초, <code>cap</code> 32초, 최대 재시도 6번으로 정해 두었어요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="backoff" tabindex="0">지수 백오프</span></li><li><span class="term" data-term="jitter" tabindex="0">지터</span></li><li><span class="term" data-term="s429" tabindex="0">429</span></li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span></li><li><span class="term" data-term="idem" tabindex="0">멱등</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" target="_blank" rel="noopener">AWS Architecture Blog, Exponential Backoff And Jitter</a></li><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Amazon Builders&#39; Library, Timeouts, retries, and backoff with jitter</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6585#section-4" target="_blank" rel="noopener">RFC 6585 §4 (429)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" target="_blank" rel="noopener">RFC 9110 §10.2.3 (Retry-After)</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz 지수 백오프와 지터">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz 지수 백오프와 지터</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"backoff-anatomy","title":"지수 백오프와 지터","docTitle":"재시도 한 번 분해도","format":"anatomy","reason":{"kind":"auto","text":"부분과 층이 있는 개념이라 분해도형으로 보여 줘요."},"definition":"실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.","learn":["재시도 한 번을 이루는 세 층: 받은 응답, 대기 계산, 다시 보내는 요청","대기 계산식의 조각 다섯 개가 대기 시간을 각각 어떻게 바꾸는지","다시 보내는 요청에 같은 [[idem|멱등 키]]를 다는 까닭"],"terms":{"backoff":{"name":"지수 백오프","def":"실패할 때마다 다음 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요."},"jitter":{"name":"지터","def":"계산한 대기에 무작위 값을 섞는 일이에요. 전체 지터는 0과 계산값 사이에서 골라요."},"s429":{"name":"429","def":"`429 Too Many Requests` 응답이에요. 너무 많이 보냈으니 천천히 보내라는 뜻이에요(RFC 6585 §4)."},"retry-after":{"name":"Retry-After","def":"서버가 \"이만큼 뒤에 다시 보내요\"라고 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3)."},"idem":{"name":"멱등","def":"같은 요청을 두 번 받아도 결과가 같은 성질이에요. 그렇지 않으면 멱등 키(`Idempotency-Key`)를 붙여야 재시도가 안전해요."}},"recap":{"core":["재시도 한 번은 받은 응답, 대기 계산, 다시 보내는 요청의 세 층이에요.","대기는 `base × 2ⁿ`으로 늘다가 `cap`에서 멈춰요. `random`이 흩뜨리고, `Retry-After`보다 짧아지지 않아요.","다시 보내는 요청은 처음과 같은 [[idem|멱등 키]]를 달아요. 그래야 받는 쪽이 한 번만 처리해요."],"myths":[{"claim":"`Retry-After`가 오면 백오프 계산은 필요 없어요.","fix":"**실제 대기는 `max(Retry-After, 계산값)`이에요.** 계산값이 더 길면 계산값을 따라요."},{"claim":"재시도마다 새 멱등 키를 만들어요.","fix":"**새 키는 새 요청으로 보여요.** 같은 키를 써야 받는 쪽이 같은 요청으로 알아봐요."}],"simplified":["응답과 요청 내용은 예시예요. 키는 앞부분만 보여요.","표본 값은 미리 뽑은 수예요. ③ 단계 재생형과 같은 값이에요.","네트워크 지연과 처리 시간은 0으로 봐요.","`base` 1초, `cap` 32초, 최대 재시도 6번으로 정해 두었어요."]},"sources":[{"label":"AWS Architecture Blog, Exponential Backoff And Jitter","url":"https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"},{"label":"Amazon Builders' Library, Timeouts, retries, and backoff with jitter","url":"https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"},{"label":"RFC 6585 §4 (429)","url":"https://www.rfc-editor.org/rfc/rfc6585#section-4"},{"label":"RFC 9110 §10.2.3 (Retry-After)","url":"https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3"}],"stage":{"title":"재시도 한 번 분해도","explode":1,"vars":{"n":2,"ra":2,"noKey":false,"wait2":"2","t":"4.40","seed":7,"cloudSeed":11},"assembled":{"title":"재시도 한 번","text":"응답, 계산, 요청이 한 덩어리예요. 분해 손잡이를 밀면 세 층이 벌어져요."},"pieces":{"base":{"name":"base · 출발점","text":"`base`는 첫 대기의 출발점이에요. 여기서는 1초예요. 첫 실패 뒤(n=0) 대기 상한이 `base`와 같아요.","chart":"그래프: n=0의 점"},"pow":{"name":"× 2ⁿ · 두 배씩","text":"`× 2ⁿ`은 실패할 때마다 상한을 두 배로 늘려요. n은 지금까지 실패한 횟수예요(0부터). 1, 2, 4, 8, 16, 32, 64, 128초로 자라요.","chart":"그래프: 위로 휘는 곡선"},"min":{"name":"min(cap, …) · 천장","text":"`min(cap, …)`은 상한이 `cap`(32초)을 넘지 않게 잘라요. n=5부터 선이 꺾여 평평해요.","chart":"그래프: 꺾인 선과 cap 점선"},"random":{"name":"random(0, …) · 흩뜨리기","text":"`random(0, …)`은 0과 상한 사이에서 아무 값이나 골라요. 그래서 같은 n이어도 클라이언트마다 대기가 달라요. 이것이 [[jitter]]예요.","chart":"그래프: 0과 선 사이의 띠, 표본 점"},"max":{"name":"max(Retry-After, …) · 바닥","text":"`max(Retry-After, …)`는 서버가 준 `Retry-After`보다 짧게 기다리지 않게 해요. 바닥선 아래 표본은 바닥선까지 올라가요.","chart":"그래프: 바닥선과 올라가는 화살표"},"key":{"name":"같은 멱등 키","text":"다시 보내는 요청은 처음과 같은 `Idempotency-Key`를 달아요. 받는 쪽은 이 키로 같은 요청을 알아보고 한 번만 처리해요."}},"layers":[{"name":"받은 응답","short":"응답","sub":"요청 3에 서버가 돌려준 것이에요","covers":[1],"flow":{"label":"응답 → 계산","text":"`Retry-After` 값과 실패 횟수 n을 넘겨요"},"blocks":[{"type":"code","label":"받은 HTTP 응답","lines":[{"text":"**HTTP/1.1** 429 Too Many Requests","style":"warn"},{"text":"**Retry-After:** {{ra}}","piece":"max","hint":"식에서 보기","when":"ra"},{"text":"(Retry-After 머리글 없음)","style":"dim","unless":"ra"},{"text":"Content-Type: application/json"},{"text":""},{"text":"{\"error\": \"rate_limited\","},{"text":" \"message\": \"Too many requests. Slow down.\"}"}]},{"type":"notes","side":true,"items":[{"label":"429","text":"[[s429]](너무 많이 보냈다는 응답)는 천천히 보내라는 뜻이에요. 서버가 처리하기 전에 거절했어요."},{"label":"Retry-After","text":"[[retry-after]](다시 올 때를 알리는 머리글)는 서버의 부탁이에요. 줄을 누르면 식의 바닥 조각이 켜져요."},{"label":"본문","text":"사람이 읽을 설명이에요. 계산에는 쓰지 않아요."}]},{"type":"choice","side":true,"var":"ra","label":"서버가 보낸 `Retry-After` 바꿔 보기","options":[{"value":0,"label":"머리글 없음"},{"value":2,"label":"2초"},{"value":10,"label":"10초"}]}]},{"name":"대기 계산식","short":"계산","sub":"얼마나 기다릴지 정해요. 조각을 눌러 봐요.","covers":[2],"flow":{"label":"계산 → 요청","text":"{{wait2}}초 기다린 뒤 같은 요청을 다시 보내요"},"blocks":[{"type":"formula","lead":"wait =","intro":"밑줄 친 조각 다섯 개를 하나씩 눌러 봐요. 옆 그래프에 그 조각이 하는 일만 남아요. 같은 조각을 다시 누르면 처음으로 돌아가요.","tokens":[{"text":"max(Retry-After, ","piece":"max"},{"text":"random(0, ","piece":"random"},{"text":"min(cap, ","piece":"min"},{"text":"base","piece":"base"},{"text":" × 2ⁿ","piece":"pow"},{"text":")))"}]},{"type":"choice","var":"n","label":"몇 번째 실패 뒤인가요? n은 지금까지 실패한 횟수예요.","options":[{"value":0,"label":"0"},{"value":1,"label":"1"},{"value":2,"label":"2"},{"value":3,"label":"3"},{"value":4,"label":"4"},{"value":5,"label":"5"},{"value":6,"label":"6"},{"value":7,"label":"7"}]},{"type":"readout","label":"n을 넣어 계산한 과정"},{"type":"chart","side":true,"title":"시도 n별 대기 시간","actions":[{"id":"reroll","label":"표본 다시 뽑기"}],"foot":"세로 눈금은 작은 값이 보이게 제곱근 눈금으로 그렸어요. 칸을 누르면 n이 바뀌어요."}]},{"name":"다시 보내는 요청","short":"요청","sub":"요청 4예요. 처음 요청과 내용도 키도 같아요.","covers":[3],"blocks":[{"type":"code","label":"다시 보내는 HTTP 요청","lines":[{"text":"**POST** /v1/bookings/1001/cancel HTTP/1.1"},{"text":"Content-Type: application/json"},{"text":"**Idempotency-Key:** 7f3c…","piece":"key","tag":"같은 키","hint":"누르면 움직여요","action":"demo","unless":"noKey"},{"text":"(Idempotency-Key 없음)","style":"dim","when":"noKey"},{"text":""},{"text":"{\"reason\": \"customer_request\"}"}]},{"type":"text","text":"보내는 때: 요청 3이 t=2.40초에 429를 받고 **{{wait2}}초** 뒤예요. 곧 t=**{{t}}초**예요. 대기는 2층 식의 n=2 값이에요."},{"type":"demo","side":true,"title":"같은 키가 하는 일","lead":"429와 503은 처리하기 전에 거절한 응답이라 다시 보내도 괜찮아요. 문제는 처리했는지 모를 때예요. 첫 요청은 처리했는데 응답이 사라졌다고 해 봐요.","left":{"name":"우리 서버","sub":"보내는 쪽"},"right":{"name":"받는 쪽 서버","sub":"받은 키"},"counter":{"label":"취소 처리","unit":"번","warnAbove":1},"play":"▶ 두 번 보내 보기","idle":"키 줄이나 아래 단추를 누르면 두 요청이 차례로 가요.","switch":{"var":"noKey","label":"멱등 키 없이 보내기","onText":"키를 뺐어요. 두 번 보내 봐요.","offText":"키를 다시 달았어요. 두 번 보내 봐요."},"steps":[{"move":"right","label":"요청 3 · 7f3c…","count":1,"ledger":"7f3c… → 취소함","say":"첫 요청이 도착했어요. 받는 쪽은 취소를 처리해요.","pause":200},{"move":"left","label":"응답 사라짐","lost":true,"say":"받는 쪽은 처리했지만 응답이 사라졌어요. 보내는 쪽은 결과를 모르니 다시 보내요.","pause":520},{"move":"right","label":"요청 4 · 7f3c…","flash":true,"count":1,"say":"한 번만 처리했어요. 받는 쪽이 이미 본 키(7f3c…)를 알아보고 저장한 결과를 돌려줘요.","sayTone":"ok","pause":0},{"move":"left","label":"200 취소됨","tone":"ok","pause":0}],"altSteps":[{"move":"right","label":"요청 3 · 키 없음","count":1,"say":"첫 요청이 도착했어요. 받는 쪽은 취소를 처리해요.","pause":200},{"move":"left","label":"응답 사라짐","lost":true,"say":"받는 쪽은 처리했지만 응답이 사라졌어요. 보내는 쪽은 결과를 모르니 다시 보내요.","pause":520},{"move":"right","label":"요청 4 · 키 없음","count":2,"say":"같은 취소를 두 번 처리했어요. 키가 없어서 받는 쪽은 두 요청이 같은지 몰라요.","sayTone":"fail","pause":0},{"move":"left","label":"200 또 취소함","tone":"fail","pause":0}]}]}]}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"재시도 한 번 분해도"},{"id":"scene-2","title":"1층 받은 응답","covers":[1]},{"id":"scene-3","title":"2층 대기 계산식","covers":[2]},{"id":"scene-4","title":"3층 다시 보내는 요청","covers":[3]}]</script>
+<script>
+const MODEL = {
+  P: { base: 1, factor: 2, cap: 32, maxRetries: 6 },
+  SAMPLES: [0.44, 1.96, 1.44, 5.12, 9.87, 20.30, 13.76, 27.84],
+  SENT_AT: 2.4,
+
+  raw(n) { return MODEL.P.base * MODEL.P.factor ** n; },
+  ceiling(n) { return Math.min(MODEL.P.cap, MODEL.raw(n)); },
+  waitFor(n, ra, samples) {
+    const s = (samples || MODEL.SAMPLES)[n];
+    const r = ra || 0;
+    return { raw: MODEL.raw(n), ceil: MODEL.ceiling(n), sample: s, wait: Math.max(r, s), lifted: r > s };
+  },
+  f2(x) { return (Math.round(x * 100) / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1'); },
+  sup(n) { return String(n).split('').map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join(''); },
+  rng(a) {
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  },
+
+  vars(s) {
+    const w2 = MODEL.waitFor(2, s.ra, s.samples);
+    return { wait2: MODEL.f2(w2.wait), t: (MODEL.SENT_AT + w2.wait).toFixed(2) };
+  },
+
+  readout(s) {
+    const n = s.n;
+    const w = MODEL.waitFor(n, s.ra, s.samples);
+    const f2 = MODEL.f2;
+    return {
+      rows: [
+        { piece: 'pow', code: `base × 2ⁿ = ${MODEL.P.base} × 2${MODEL.sup(n)}`, value: `${f2(w.raw)}초` },
+        { piece: 'min', code: `min(cap, ${f2(w.raw)}) = min(${MODEL.P.cap}, ${f2(w.raw)})`, value: `${f2(w.ceil)}초` },
+        { piece: 'random', code: `random(0, ${f2(w.ceil)})`, value: `${f2(w.sample)}초 ${s.samples ? '(새 표본)' : '(표본)'}` },
+        s.ra > 0
+          ? { piece: 'max', code: `max(Retry-After, ${f2(w.sample)}) = max(${s.ra}, ${f2(w.sample)})`, value: `${f2(w.wait)}초` }
+          : { piece: 'max', code: 'Retry-After 없음 → 계산값 그대로', value: `${f2(w.wait)}초` },
+      ],
+      total: { text: `n=${n}일 때 기다림${n >= MODEL.P.maxRetries ? ' · 최대 재시도 6번이면 여기 오기 전에 포기해요' : ''}`, value: `${f2(w.wait)}초` },
+    };
+  },
+
+  act(id, s) {
+    if (id !== 'reroll') return {};
+    const seed = s.seed || 7;
+    const r = MODEL.rng(seed);
+    const samples = MODEL.SAMPLES.map((_, n) => Math.round(r() * MODEL.ceiling(n) * 100) / 100);
+    return { samples, seed: seed + 1, cloudSeed: (s.cloudSeed || 11) + 1 };
+  },
+
+  chart(g, s) {
+    const { W, H, el } = g;
+    const P = MODEL.P;
+    const f2 = MODEL.f2;
+    const m = { l: 40, r: 58, t: 14, b: 34 };
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const YMAX = 128;
+    const cols = 8;
+    const cw = iw / cols;
+    const xs = (n) => m.l + cw * (n + 0.5);
+    const ys = (v) => m.t + ih - Math.sqrt(Math.max(0, v) / YMAX) * ih;
+    const W_ = (n) => MODEL.waitFor(n, s.ra, s.samples);
+    let o = '<g>';
+    for (const t of [0, 1, 2, 4, 8, 16, 32, 64, 128]) {
+      o += el('line', { class: 'grid', x1: m.l, x2: m.l + iw, y1: ys(t), y2: ys(t) });
+      o += el('text', { x: m.l - 6, y: ys(t) + 4, 'text-anchor': 'end' }, t === 1 ? '' : `${t}${t === 128 ? '초' : ''}`);
+    }
+    o += el('rect', { x: m.l + cw * P.maxRetries, y: m.t, width: cw * (cols - P.maxRetries), height: ih, fill: 'var(--giveup)', opacity: 0.1 });
+    o += el('text', { x: m.l + cw * (P.maxRetries + 1), y: m.t + ih - 6, 'text-anchor': 'middle' }, '재시도 6번 넘음');
+    o += el('rect', { x: m.l + cw * s.n, y: m.t, width: cw, height: ih, fill: 'var(--accent)', opacity: 0.08 });
+    for (let n = 0; n < cols; n += 1) o += el('text', { x: xs(n), y: H - 16, 'text-anchor': 'middle', class: n === s.n ? 'lbl' : null }, String(n));
+    o += el('text', { x: m.l + iw, y: H - 2, 'text-anchor': 'end' }, 'n (지금까지 실패한 횟수)');
+    o += '</g>';
+
+    let band = `M${xs(0)},${ys(0)}`;
+    for (let n = 0; n < cols; n += 1) band += `L${xs(n)},${ys(MODEL.ceiling(n))}`;
+    band += `L${xs(cols - 1)},${ys(0)}Z`;
+    let cloud = '';
+    const rnd = MODEL.rng(s.cloudSeed || 11);
+    for (let n = 0; n < cols; n += 1) for (let k = 0; k < 18; k += 1) {
+      const v = rnd() * MODEL.ceiling(n);
+      const dx = (rnd() - 0.5) * cw * 0.5;
+      cloud += el('circle', { cx: xs(n) + dx, cy: ys(v), r: 1.8, fill: 'var(--s2)', opacity: 0.45 });
+    }
+    o += el('g', { 'data-focus': 'random' }, el('path', { d: band, fill: 'var(--s2)', opacity: 0.16 }) + cloud);
+
+    let pw = '';
+    let pdots = '';
+    for (let n = 0; n < cols; n += 1) {
+      pw += `${n ? 'L' : 'M'}${xs(n)},${ys(MODEL.raw(n))}`;
+      pdots += el('circle', { cx: xs(n), cy: ys(MODEL.raw(n)), r: 3, fill: 'var(--surface)', stroke: 'var(--s1)', 'stroke-width': 1.5 });
+    }
+    const powOn = s.piece === 'pow';
+    o += el('g', { 'data-focus': 'pow' }, el('path', { d: pw, fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-dasharray': powOn ? null : '4 4', opacity: powOn ? 1 : 0.6 }) + pdots);
+    o += el('g', { 'data-focus-label': 'pow', class: 'lbl' }, el('text', { x: xs(7) + 8, y: ys(128) + 4 }, '128') + el('text', { x: xs(6) + 8, y: ys(64) + 4 }, '64'));
+
+    let mn = '';
+    for (let n = 0; n < cols; n += 1) mn += `${n ? 'L' : 'M'}${xs(n)},${ys(MODEL.ceiling(n))}`;
+    o += el('g', { 'data-focus': 'min random' }, el('path', { d: mn, fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    o += el('g', { 'data-focus': 'min' },
+      el('line', { x1: m.l, x2: m.l + iw, y1: ys(P.cap), y2: ys(P.cap), stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '2 3' })
+      + el('text', { x: m.l + iw + 4, y: ys(P.cap) + 4 }, `cap ${P.cap}`)
+      + el('circle', { cx: xs(5), cy: ys(32), r: 5, fill: 'none', stroke: 'var(--text)', 'stroke-width': 1.5 }));
+    o += el('g', { 'data-focus-label': 'min', class: 'lbl' }, el('text', { x: xs(5), y: ys(32) - 10, 'text-anchor': 'middle' }, '여기서 꺾임'));
+    o += el('g', { 'data-focus': 'base' }, el('circle', { cx: xs(0), cy: ys(P.base), r: 6, fill: 'var(--s1)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+    o += el('g', { 'data-focus-label': 'base', class: 'lbl' }, el('text', { x: xs(0) + 10, y: ys(P.base) - 8 }, `base = ${P.base}초`));
+
+    o += el('defs', {}, el('marker', { id: 'anat-arr', viewBox: '0 0 10 10', refX: 5, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, el('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--text)' })));
+    if (s.ra > 0) {
+      let lift = '';
+      for (let n = 0; n < cols; n += 1) {
+        const w = W_(n);
+        if (w.lifted) lift += el('path', { d: `M${xs(n)},${ys(w.sample) - 4}L${xs(n)},${ys(s.ra) + 6}`, stroke: 'var(--text)', 'stroke-width': 1.5, 'marker-end': 'url(#anat-arr)' });
+      }
+      o += el('g', { 'data-focus': 'max' },
+        el('line', { x1: m.l, x2: m.l + iw, y1: ys(s.ra), y2: ys(s.ra), stroke: 'var(--text)', 'stroke-width': 2 })
+        + el('text', { x: m.l + iw + 4, y: ys(s.ra) + 4 }, `RA ${s.ra}`) + lift);
+    }
+    let pts = '';
+    for (let n = 0; n < cols; n += 1) {
+      const w = W_(n);
+      pts += el('circle', { cx: xs(n), cy: ys(w.sample), r: n === s.n ? 6 : 4.5, fill: 'var(--s2)', stroke: 'var(--surface)', 'stroke-width': 2 });
+      if (w.lifted) pts += el('circle', { cx: xs(n), cy: ys(w.wait), r: 5, fill: 'var(--surface)', stroke: 'var(--s2)', 'stroke-width': 2.5 });
+    }
+    o += el('g', { 'data-focus': 'random max' }, pts);
+    const wn = W_(s.n);
+    o += el('text', { class: 'lbl', x: xs(s.n), y: ys(wn.wait) - 11, 'text-anchor': 'middle' }, `${f2(wn.wait)}초`);
+    for (let n = 0; n < cols; n += 1) {
+      const w = W_(n);
+      const tip = `n=${n}\nbase×2ⁿ ${f2(w.raw)} · min(cap) ${f2(w.ceil)}\nrandom 표본 ${f2(w.sample)}${s.ra ? ` · max(RA ${s.ra})` : ''} → ${f2(w.wait)}초${n >= P.maxRetries ? '\n최대 재시도 6번이면 오지 않는 자리' : ''}\n누르면 n을 이 값으로`;
+      o += el('rect', { x: m.l + cw * n, y: m.t, width: cw, height: ih, fill: 'transparent', 'data-set': `n=${n}`, 'data-tip': tip });
+    }
+    const legend = [
+      { label: 'base × 2ⁿ', kind: 'dash', color: 'var(--s1)' },
+      { label: 'min(cap, …)', kind: 'thick', color: 'var(--s1)' },
+      { label: 'random 띠', kind: 'band', color: 'var(--s2)' },
+      { label: s.samples ? '새 표본' : '표본(③과 같은 값)', kind: 'dot', color: 'var(--s2)' },
+    ];
+    if (s.ra) legend.push({ label: 'Retry-After 바닥', kind: 'line', color: 'var(--text)' });
+    return { svg: o, legend };
+  },
+
+  checks() {
+    const w = (n, ra) => MODEL.waitFor(n, ra).wait;
+    return [
+      { name: '표본 n=0..5', want: [0.44, 1.96, 1.44, 5.12, 9.87, 20.30], got: MODEL.SAMPLES.slice(0, 6) },
+      { name: '표본은 모두 0과 상한 사이', want: true, got: MODEL.SAMPLES.every((v, n) => v >= 0 && v <= MODEL.ceiling(n)) },
+      { name: 'n=2 상한 min(32, 1×2²)', want: 4, got: MODEL.ceiling(2) },
+      { name: 'n=2 대기 max(2, 1.44)', want: 2, got: w(2, 2) },
+      { name: '요청 4를 보내는 때 t', want: 4.4, got: MODEL.SENT_AT + w(2, 2), tol: 1e-9 },
+      { name: 'Retry-After가 없으면 n=2 대기는 표본 그대로', want: 1.44, got: w(2, 0) },
+      { name: 'Retry-After 10이면 n=2 대기 10', want: 10, got: w(2, 10) },
+      { name: 'n=5부터 상한이 cap 32에서 멈춤', want: [32, 32, 32], got: [5, 6, 7].map(MODEL.ceiling) },
+      { name: '페이지 글의 {{wait2}}와 {{t}}', want: { wait2: '2', t: '4.40' }, got: MODEL.vars({ ra: 2 }) },
+    ];
+  },
+};
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+(() => {
+  const S = DATA.stage;
+  const $ = (id) => document.getElementById(id);
+  const root = $('scene-1');
+  const asm = $('anat-assembly');
+  const cover = $('anat-cover');
+  const slider = $('anat-explode');
+  const toggleBtn = $('anat-toggle');
+  const layers = [...asm.querySelectorAll('.layer')];
+  const flows = layers.map((_, i) => asm.querySelector(`[data-flow="${i}"]`));
+  const N = layers.length;
+  const VAR_RE = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const easeOut = (x) => 1 - (1 - x) ** 3;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const has = (fn) => !!(MODEL && typeof MODEL[fn] === 'function');
+
+  const st = { ...(S.vars || {}), piece: null };
+  let E = typeof S.explode === 'number' ? S.explode : 1;
+  const shown = layers.map(() => true);
+  let noteHost = null;
+  let derived = {};
+
+  const view = () => {
+    const o = {};
+    for (const k of Object.keys(st)) o[k] = Array.isArray(st[k]) ? st[k].slice() : st[k];
+    return o;
+  };
+  const valOf = (n) => (Object.hasOwn(derived, n) ? derived[n] : st[n]);
+  const show = (v) => (v == null ? '…' : String(v));
+  const withVars = (html) => html.replace(VAR_RE, (_, n) => `<span class="var" data-var="${n}">${Viz.esc(show(valOf(n)))}</span>`);
+  const mdv = (t) => withVars(Viz.md(t));
+  const truthy = (v) => !(v === 0 || v === false || v == null || v === '' || v === '0');
+  const condOk = (c) => {
+    const i = c.indexOf('=');
+    if (i < 0) return truthy(valOf(c));
+    return c.slice(i + 1).split('|').includes(String(valOf(c.slice(0, i))));
+  };
+  const visibleByCond = (el) => (!el.dataset.when || condOk(el.dataset.when)) && (!el.dataset.unless || !condOk(el.dataset.unless));
+
+  function computeVars() {
+    derived = {};
+    if (!has('vars')) return;
+    const out = MODEL.vars(view());
+    if (out && typeof out === 'object') derived = out;
+  }
+
+  function hostOf(el) {
+    const h = el.closest('[data-note-host]');
+    return h ? h.dataset.noteHost : null;
+  }
+  function lit() {
+    if (!st.piece) return [];
+    const p = (S.pieces || {})[st.piece] || {};
+    return [st.piece, ...(p.also || [])];
+  }
+
+  function renderPieces() {
+    const on = lit();
+    for (const el of root.querySelectorAll('[data-piece]')) {
+      el.classList.toggle('on', on.includes(el.dataset.piece));
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(el.dataset.piece === st.piece));
+    }
+    for (const box of root.querySelectorAll('.piece-note')) {
+      const host = box.dataset.note;
+      const p = st.piece && host === noteHost ? (S.pieces || {})[st.piece] : null;
+      if (p) {
+        box.hidden = false;
+        box.innerHTML = `<b>${mdv(p.name)}</b><span>${mdv(p.text)}</span>${p.chart ? `<span class="g">${mdv(p.chart)}</span>` : ''}`;
+        const src = root.querySelector(`[data-note-host="${host}"] [data-piece="${st.piece}"]`);
+        if (src) {
+          const nb = box.getBoundingClientRect();
+          const r = src.getBoundingClientRect();
+          if (nb.width) box.style.setProperty('--px', `${Math.round(clamp(r.left - nb.left + Math.min(r.width, 160) / 2 - 6, 12, nb.width - 24))}px`);
+        }
+      } else if (box.dataset.intro) {
+        box.hidden = false;
+        const blk = S.layers[Number(host.slice(1).split('-')[0])].blocks[Number(host.split('-')[1])];
+        box.innerHTML = `<b>조각을 눌러 봐요</b><span>${mdv(blk.intro)}</span>`;
+        box.style.setProperty('--px', '24px');
+      } else {
+        box.hidden = true;
+        box.textContent = '';
+      }
+    }
+  }
+
+  function renderReadouts() {
+    for (const ol of root.querySelectorAll('[data-readout]')) {
+      if (!has('readout')) { ol.innerHTML = ''; continue; }
+      const out = MODEL.readout(view()) || {};
+      const on = lit();
+      const rows = (out.rows || []).map((r) => {
+        const inner = `<code>${Viz.esc(r.code)}</code><span class="v">${Viz.esc(show(r.value))}</span>`;
+        if (!r.piece) return `<li>${inner}</li>`;
+        return `<li class="has-btn${on.includes(r.piece) ? ' on' : ''}"><button type="button" class="ro-btn" data-row-piece="${Viz.esc(r.piece)}">${inner}</button></li>`;
+      });
+      if (out.total) rows.push(`<li class="res"><span>${mdv(out.total.text)}</span><span class="v">${Viz.esc(show(out.total.value))}</span></li>`);
+      ol.innerHTML = rows.join('');
+    }
+  }
+
+  const attrStr = (attrs) => Object.entries(attrs || {}).filter(([, v]) => v != null && v !== false)
+    .map(([k, v]) => ` ${k}="${Viz.esc(String(v))}"`).join('');
+  const svgKit = (key, W, H) => ({
+    key, W, H, esc: Viz.esc, fmt: Viz.fmt,
+    el: (tag, attrs, inner = '') => `<${tag}${attrStr(attrs)}>${inner}</${tag}>`,
+    linear: (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0),
+  });
+  const SW = {
+    line: (c) => `<i style="width:18px;border-top:2px solid ${c}"></i>`,
+    dash: (c) => `<i style="width:18px;border-top:2px dashed ${c}"></i>`,
+    thick: (c) => `<i style="width:18px;border-top:3px solid ${c}"></i>`,
+    band: (c) => `<i style="width:12px;height:10px;background:${c};opacity:.35"></i>`,
+    dot: (c) => `<i style="width:9px;height:9px;border-radius:50%;background:${c}"></i>`,
+    ring: (c) => `<i style="width:9px;height:9px;border-radius:50%;border:2px solid ${c}"></i>`,
+  };
+  const safeColor = (c) => (/^(var\(--[a-z0-9-]+\)|#[0-9a-fA-F]{3,8})$/.test(String(c)) ? c : 'var(--muted)');
+  const chartW = new Map();
+  function renderCharts() {
+    for (const box of root.querySelectorAll('[data-chart]')) {
+      if (!has('chart')) { box.innerHTML = ''; continue; }
+      const W = Math.max(260, Math.round(box.clientWidth));
+      chartW.set(box, W);
+      const H = Number(box.dataset.height) || (W < 420 ? 250 : 290);
+      const [li, bj] = box.dataset.chart.split('-').map(Number);
+      const blk = S.layers[li].blocks[bj];
+      let out = MODEL.chart(svgKit(box.dataset.key, W, H), view());
+      if (typeof out === 'string') out = { svg: out };
+      out = out || { svg: '' };
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${Viz.esc(blk.title)}">${out.svg || ''}</svg>`;
+      const ids = new Set([...box.querySelectorAll('[data-focus]')].flatMap((el) => el.getAttribute('data-focus').split(/\s+/)));
+      const on = st.piece && ids.has(st.piece) ? st.piece : null;
+      for (const el of box.querySelectorAll('[data-focus]')) el.classList.toggle('dim', !!on && !el.getAttribute('data-focus').split(/\s+/).includes(on));
+      for (const el of box.querySelectorAll('[data-focus-label]')) el.classList.toggle('lit', !!on && el.getAttribute('data-focus-label').split(/\s+/).includes(on));
+      const leg = root.querySelector(`[data-legend="${box.dataset.chart}"]`);
+      if (leg) leg.innerHTML = (out.legend || []).map((x) => `<span>${(SW[x.kind] || SW.line)(safeColor(x.color))}${Viz.esc(x.label)}</span>`).join('');
+    }
+  }
+
+  function refresh() {
+    computeVars();
+    for (const el of root.querySelectorAll('[data-var]')) el.textContent = show(valOf(el.dataset.var));
+    for (const el of root.querySelectorAll('[data-when],[data-unless]')) el.hidden = !visibleByCond(el);
+    for (const b of root.querySelectorAll('[data-choice]')) b.setAttribute('aria-pressed', String(JSON.stringify(st[b.dataset.choice]) === b.dataset.value));
+    for (const c of root.querySelectorAll('[data-switch]')) c.checked = !!st[c.dataset.switch];
+    renderReadouts();
+    renderCharts();
+    renderPieces();
+    layout();
+  }
+
+  function selectPiece(id, el, force) {
+    let host = el ? hostOf(el) : null;
+    if (!host) {
+      const scope = (el && el.closest('.layer')) || root;
+      const src = scope.querySelector(`[data-note-host] [data-piece="${id}"]`) || root.querySelector(`[data-note-host] [data-piece="${id}"]`);
+      if (src) host = hostOf(src);
+    }
+    if (!force && st.piece === id && (host === noteHost || !host)) { st.piece = null; noteHost = null; }
+    else { st.piece = id; if (host) noteHost = host; else if (!noteHost) noteHost = null; }
+    refresh();
+  }
+
+  const GAP = 64;
+  const STACK = 7;
+  function layout() {
+    const e = E;
+    const reveal = easeOut(clamp((e - 0.12) / 0.88));
+    let y = 0;
+    layers.forEach((L, i) => {
+      const head = L.querySelector('.layer-head');
+      const body = L.querySelector('.layer-body');
+      const hh = head.offsetHeight;
+      const bh = shown[i] ? body.offsetHeight : 0;
+      const h = hh + bh * reveal;
+      L.style.top = `${Math.round(y)}px`;
+      L.style.height = `${Math.round(h)}px`;
+      L.style.zIndex = String(N - i);
+      L.style.visibility = e < 0.1 ? 'hidden' : '';
+      body.style.visibility = reveal > 0.02 && shown[i] ? '' : 'hidden';
+      L.classList.toggle('off', !shown[i]);
+      L.querySelector('[data-state]').textContent = shown[i] ? '' : asm.dataset.off;
+      L.inert = e < 0.15;
+      if (i < N - 1) {
+        const f = flows[i];
+        const fh = f ? f.offsetHeight : 0;
+        const gap = Math.max(GAP, fh + 20);
+        if (f) {
+          f.style.top = `${Math.round(y + h + (gap - fh) / 2)}px`;
+          f.style.opacity = String(clamp((e - 0.55) / 0.45));
+          f.style.visibility = e < 0.55 ? 'hidden' : '';
+        }
+        y += lerp(STACK, h + gap * clamp((e - 0.35) / 0.65), easeOut(clamp(e / 0.35)));
+      } else y += h;
+    });
+    const stackH = layers[0].querySelector('.layer-head').offsetHeight + STACK * (N - 1);
+    cover.style.minHeight = `${stackH}px`;
+    cover.style.opacity = String(1 - clamp(e / 0.2));
+    cover.style.visibility = e > 0.2 ? 'hidden' : '';
+    cover.inert = e > 0.2;
+    const ch = e > 0.2 ? 0 : cover.offsetHeight + 10;
+    asm.style.height = `${Math.round(Math.max(y, ch))}px`;
+    slider.value = String(Math.round(e * 100));
+    slider.setAttribute('aria-valuetext', e < 0.05 ? '조립(한 덩어리)' : e > 0.95 ? `분해(${N}층)` : '벌어지는 중');
+    toggleBtn.textContent = e > 0.5 ? toggleBtn.dataset.assemble : toggleBtn.dataset.disassemble;
+  }
+
+  let anim = 0;
+  function animateTo(target) {
+    cancelAnimationFrame(anim);
+    if (Viz.reduced()) { E = target; layout(); return; }
+    const from = E;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = clamp((now - t0) / 550);
+      E = lerp(from, target, easeOut(k));
+      layout();
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  // demo boxes: two parties, envelopes moving along two lanes, a ledger, a counter and an outcome line
+  const runs = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, Viz.reduced() ? 0 : ms));
+  const mark = (tone) => (tone ? `<span class="mk mk-${tone === 'ok' ? 'ok' : 'fail'}" aria-hidden="true"></span>` : '');
+  function demoReset(box, text) {
+    runs.set(box, (runs.get(box) || 0) + 1);
+    box.querySelector('[data-track]').innerHTML = '';
+    box.querySelector('[data-ledger]').innerHTML = '';
+    const c = box.querySelector('[data-count]');
+    if (c) { c.querySelector('.num').textContent = '0'; c.classList.remove('bad'); }
+    if (text != null) box.querySelector('[data-out]').innerHTML = mdv(text);
+  }
+  async function runDemo(box) {
+    const [li, bj] = box.dataset.demo.split('-').map(Number);
+    const D = S.layers[li].blocks[bj];
+    demoReset(box, null);
+    const run = runs.get(box);
+    const alive = () => runs.get(box) === run;
+    const steps = D.switch && st[D.switch.var] ? D.altSteps : D.steps;
+    const track = box.querySelector('[data-track]');
+    const ledger = box.querySelector('[data-ledger]');
+    const count = box.querySelector('[data-count]');
+    const out = box.querySelector('[data-out]');
+    out.textContent = '';
+    for (const s of steps) {
+      if (!alive()) return;
+      if (s.move) {
+        const env = document.createElement('span');
+        env.className = `env${s.move === 'left' ? ' lane-b' : ''}${s.tone ? ` ${s.tone}` : ''}${s.lost ? ' fail' : ''}`;
+        env.innerHTML = `${mark(s.lost ? 'fail' : s.tone)}${mdv(s.label)}`;
+        env.style.transition = 'none';
+        track.appendChild(env);
+        const far = Math.max(0, track.clientWidth - env.offsetWidth - 8);
+        const from = s.move === 'right' ? 0 : far;
+        const to = s.lost ? far * 0.45 : s.move === 'right' ? far : 0;
+        env.style.transform = `translateX(${from}px)`;
+        void env.offsetWidth;
+        env.style.transition = '';
+        env.style.opacity = '1';
+        await sleep(60);
+        if (!alive()) return;
+        env.style.transform = `translateX(${to}px)`;
+        await sleep(520);
+        if (!alive()) return;
+        if (s.lost || s.move === 'right') env.style.opacity = '0';
+      }
+      if (s.ledger) {
+        for (const r of ledger.querySelectorAll('.row')) r.classList.remove('flash');
+        const row = document.createElement('div');
+        row.className = 'row flash';
+        row.innerHTML = mdv(s.ledger);
+        ledger.appendChild(row);
+      }
+      if (s.flash) for (const r of ledger.querySelectorAll('.row')) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+      if (count && s.count != null) {
+        count.querySelector('.num').textContent = String(s.count);
+        const lim = D.counter.warnAbove;
+        count.classList.toggle('bad', lim != null && s.count > lim);
+      }
+      if (s.say) out.innerHTML = s.sayTone ? `<span class="say">${mark(s.sayTone)}${mdv(s.say)}</span>` : mdv(s.say);
+      await sleep(s.pause != null ? s.pause : 320);
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const t = e.target;
+    const piece = t.closest('[data-piece]');
+    if (piece && root.contains(piece) && !piece.closest('svg')) {
+      selectPiece(piece.dataset.piece, piece, false);
+      const act = piece.dataset.action;
+      if (act === 'demo') { const d = piece.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); }
+      return;
+    }
+    const act = t.closest('[data-action="demo"]');
+    if (act) { const d = act.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); return; }
+    const row = t.closest('[data-row-piece]');
+    if (row) { selectPiece(row.dataset.rowPiece, row, true); return; }
+    const ch = t.closest('[data-choice]');
+    if (ch) { st[ch.dataset.choice] = JSON.parse(ch.dataset.value); refresh(); return; }
+    const set = t.closest('[data-set]');
+    if (set) {
+      for (const pair of set.getAttribute('data-set').split(/[;,]\s*/)) {
+        const i = pair.indexOf('=');
+        if (i < 1) continue;
+        const raw = pair.slice(i + 1);
+        st[pair.slice(0, i)] = raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
+      }
+      refresh();
+      return;
+    }
+    const a = t.closest('[data-act]');
+    if (a && has('act')) { Object.assign(st, MODEL.act(a.dataset.act, view()) || {}); refresh(); return; }
+    const play = t.closest('[data-play]');
+    if (play) runDemo(play.closest('[data-demo]'));
+  });
+  root.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[role="button"][data-piece]')) { e.preventDefault(); t.click(); }
+  });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches('[data-show]')) { shown[Number(t.dataset.show)] = t.checked; layout(); return; }
+    if (t.matches('[data-switch]')) {
+      const box = t.closest('[data-demo]');
+      const [li, bj] = box.dataset.demo.split('-').map(Number);
+      const D = S.layers[li].blocks[bj];
+      st[t.dataset.switch] = t.checked;
+      demoReset(box, t.checked ? D.switch.onText || D.idle : D.switch.offText || D.idle);
+      refresh();
+    }
+  });
+  root.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest('.chart [data-tip]');
+    if (el) Viz.chartTip.show(Viz.esc(el.getAttribute('data-tip')).replace(/\n/g, '<br>'), e.clientX, e.clientY);
+    else Viz.chartTip.hide();
+  });
+  root.addEventListener('pointerleave', () => Viz.chartTip.hide());
+  slider.addEventListener('input', () => { cancelAnimationFrame(anim); E = Number(slider.value) / 100; layout(); });
+  toggleBtn.addEventListener('click', () => animateTo(E > 0.5 ? 0 : 1));
+
+  function openHash() {
+    const n = Viz.sceneFromHash();
+    if (!n || n === 1) return;
+    const el = $(`scene-${n}`);
+    if (!el) return;
+    if (el.closest('.layer') || el.classList.contains('layer')) { cancelAnimationFrame(anim); E = 1; }
+    if (el.dataset.piece) selectPiece(el.dataset.piece, el, true);
+    else refresh();
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+  }
+  window.addEventListener('hashchange', openHash);
+
+  refresh();
+  openHash();
+  let pending = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      let redraw = false;
+      for (const box of root.querySelectorAll('[data-chart]')) if (chartW.get(box) !== Math.max(260, Math.round(box.clientWidth))) redraw = true;
+      if (redraw) { renderCharts(); renderPieces(); }
+      layout();
+    });
+  });
+  for (const L of layers) { ro.observe(L.querySelector('.layer-head')); ro.observe(L.querySelector('.layer-body')); }
+  for (const f of flows) if (f) ro.observe(f);
+  ro.observe(cover);
+  ro.observe(asm);
+
+  Viz.addChecks(() => {
+    const rows = [];
+    const seen = new Set();
+    for (const el of root.querySelectorAll('[data-var]')) {
+      const n = el.dataset.var;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      rows.push({ name: `그린 값 {{${n}}}`, want: show(valOf(n)), got: el.textContent });
+    }
+    rows.push({ name: '그린 층 수', want: S.layers.length, got: layers.length });
+    return rows;
+  });
+})();
+</script>

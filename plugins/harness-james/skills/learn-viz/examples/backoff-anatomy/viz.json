@@ -1,0 +1,189 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "backoff-anatomy",
+  "title": "지수 백오프와 지터",
+  "docTitle": "재시도 한 번 분해도",
+  "format": "anatomy",
+  "reason": { "kind": "auto", "text": "부분과 층이 있는 개념이라 분해도형으로 보여 줘요." },
+  "definition": "실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.",
+  "learn": [
+    "재시도 한 번을 이루는 세 층: 받은 응답, 대기 계산, 다시 보내는 요청",
+    "대기 계산식의 조각 다섯 개가 대기 시간을 각각 어떻게 바꾸는지",
+    "다시 보내는 요청에 같은 [[idem|멱등 키]]를 다는 까닭"
+  ],
+  "terms": {
+    "backoff": { "name": "지수 백오프", "def": "실패할 때마다 다음 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요." },
+    "jitter": { "name": "지터", "def": "계산한 대기에 무작위 값을 섞는 일이에요. 전체 지터는 0과 계산값 사이에서 골라요." },
+    "s429": { "name": "429", "def": "`429 Too Many Requests` 응답이에요. 너무 많이 보냈으니 천천히 보내라는 뜻이에요(RFC 6585 §4)." },
+    "retry-after": { "name": "Retry-After", "def": "서버가 \"이만큼 뒤에 다시 보내요\"라고 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3)." },
+    "idem": { "name": "멱등", "def": "같은 요청을 두 번 받아도 결과가 같은 성질이에요. 그렇지 않으면 멱등 키(`Idempotency-Key`)를 붙여야 재시도가 안전해요." }
+  },
+  "recap": {
+    "core": [
+      "재시도 한 번은 받은 응답, 대기 계산, 다시 보내는 요청의 세 층이에요.",
+      "대기는 `base × 2ⁿ`으로 늘다가 `cap`에서 멈춰요. `random`이 흩뜨리고, `Retry-After`보다 짧아지지 않아요.",
+      "다시 보내는 요청은 처음과 같은 [[idem|멱등 키]]를 달아요. 그래야 받는 쪽이 한 번만 처리해요."
+    ],
+    "myths": [
+      { "claim": "`Retry-After`가 오면 백오프 계산은 필요 없어요.", "fix": "**실제 대기는 `max(Retry-After, 계산값)`이에요.** 계산값이 더 길면 계산값을 따라요." },
+      { "claim": "재시도마다 새 멱등 키를 만들어요.", "fix": "**새 키는 새 요청으로 보여요.** 같은 키를 써야 받는 쪽이 같은 요청으로 알아봐요." }
+    ],
+    "simplified": [
+      "응답과 요청 내용은 예시예요. 키는 앞부분만 보여요.",
+      "표본 값은 미리 뽑은 수예요. ③ 단계 재생형과 같은 값이에요.",
+      "네트워크 지연과 처리 시간은 0으로 봐요.",
+      "`base` 1초, `cap` 32초, 최대 재시도 6번으로 정해 두었어요."
+    ]
+  },
+  "sources": [
+    { "label": "AWS Architecture Blog, Exponential Backoff And Jitter", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" },
+    { "label": "Amazon Builders' Library, Timeouts, retries, and backoff with jitter", "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" },
+    { "label": "RFC 6585 §4 (429)", "url": "https://www.rfc-editor.org/rfc/rfc6585#section-4" },
+    { "label": "RFC 9110 §10.2.3 (Retry-After)", "url": "https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" }
+  ],
+  "stage": {
+    "title": "재시도 한 번 분해도",
+    "explode": 1,
+    "vars": { "n": 2, "ra": 2, "noKey": false, "wait2": "2", "t": "4.40", "seed": 7, "cloudSeed": 11 },
+    "assembled": {
+      "title": "재시도 한 번",
+      "text": "응답, 계산, 요청이 한 덩어리예요. 분해 손잡이를 밀면 세 층이 벌어져요."
+    },
+    "pieces": {
+      "base": { "name": "base · 출발점", "text": "`base`는 첫 대기의 출발점이에요. 여기서는 1초예요. 첫 실패 뒤(n=0) 대기 상한이 `base`와 같아요.", "chart": "그래프: n=0의 점" },
+      "pow": { "name": "× 2ⁿ · 두 배씩", "text": "`× 2ⁿ`은 실패할 때마다 상한을 두 배로 늘려요. n은 지금까지 실패한 횟수예요(0부터). 1, 2, 4, 8, 16, 32, 64, 128초로 자라요.", "chart": "그래프: 위로 휘는 곡선" },
+      "min": { "name": "min(cap, …) · 천장", "text": "`min(cap, …)`은 상한이 `cap`(32초)을 넘지 않게 잘라요. n=5부터 선이 꺾여 평평해요.", "chart": "그래프: 꺾인 선과 cap 점선" },
+      "random": { "name": "random(0, …) · 흩뜨리기", "text": "`random(0, …)`은 0과 상한 사이에서 아무 값이나 골라요. 그래서 같은 n이어도 클라이언트마다 대기가 달라요. 이것이 [[jitter]]예요.", "chart": "그래프: 0과 선 사이의 띠, 표본 점" },
+      "max": { "name": "max(Retry-After, …) · 바닥", "text": "`max(Retry-After, …)`는 서버가 준 `Retry-After`보다 짧게 기다리지 않게 해요. 바닥선 아래 표본은 바닥선까지 올라가요.", "chart": "그래프: 바닥선과 올라가는 화살표" },
+      "key": { "name": "같은 멱등 키", "text": "다시 보내는 요청은 처음과 같은 `Idempotency-Key`를 달아요. 받는 쪽은 이 키로 같은 요청을 알아보고 한 번만 처리해요." }
+    },
+    "layers": [
+      {
+        "name": "받은 응답",
+        "short": "응답",
+        "sub": "요청 3에 서버가 돌려준 것이에요",
+        "covers": [1],
+        "flow": { "label": "응답 → 계산", "text": "`Retry-After` 값과 실패 횟수 n을 넘겨요" },
+        "blocks": [
+          {
+            "type": "code",
+            "label": "받은 HTTP 응답",
+            "lines": [
+              { "text": "**HTTP/1.1** 429 Too Many Requests", "style": "warn" },
+              { "text": "**Retry-After:** {{ra}}", "piece": "max", "hint": "식에서 보기", "when": "ra" },
+              { "text": "(Retry-After 머리글 없음)", "style": "dim", "unless": "ra" },
+              { "text": "Content-Type: application/json" },
+              { "text": "" },
+              { "text": "{\"error\": \"rate_limited\"," },
+              { "text": " \"message\": \"Too many requests. Slow down.\"}" }
+            ]
+          },
+          {
+            "type": "notes",
+            "side": true,
+            "items": [
+              { "label": "429", "text": "[[s429]](너무 많이 보냈다는 응답)는 천천히 보내라는 뜻이에요. 서버가 처리하기 전에 거절했어요." },
+              { "label": "Retry-After", "text": "[[retry-after]](다시 올 때를 알리는 머리글)는 서버의 부탁이에요. 줄을 누르면 식의 바닥 조각이 켜져요." },
+              { "label": "본문", "text": "사람이 읽을 설명이에요. 계산에는 쓰지 않아요." }
+            ]
+          },
+          {
+            "type": "choice",
+            "side": true,
+            "var": "ra",
+            "label": "서버가 보낸 `Retry-After` 바꿔 보기",
+            "options": [
+              { "value": 0, "label": "머리글 없음" },
+              { "value": 2, "label": "2초" },
+              { "value": 10, "label": "10초" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "대기 계산식",
+        "short": "계산",
+        "sub": "얼마나 기다릴지 정해요. 조각을 눌러 봐요.",
+        "covers": [2],
+        "flow": { "label": "계산 → 요청", "text": "{{wait2}}초 기다린 뒤 같은 요청을 다시 보내요" },
+        "blocks": [
+          {
+            "type": "formula",
+            "lead": "wait =",
+            "intro": "밑줄 친 조각 다섯 개를 하나씩 눌러 봐요. 옆 그래프에 그 조각이 하는 일만 남아요. 같은 조각을 다시 누르면 처음으로 돌아가요.",
+            "tokens": [
+              { "text": "max(Retry-After, ", "piece": "max" },
+              { "text": "random(0, ", "piece": "random" },
+              { "text": "min(cap, ", "piece": "min" },
+              { "text": "base", "piece": "base" },
+              { "text": " × 2ⁿ", "piece": "pow" },
+              { "text": ")))" }
+            ]
+          },
+          {
+            "type": "choice",
+            "var": "n",
+            "label": "몇 번째 실패 뒤인가요? n은 지금까지 실패한 횟수예요.",
+            "options": [
+              { "value": 0, "label": "0" }, { "value": 1, "label": "1" }, { "value": 2, "label": "2" }, { "value": 3, "label": "3" },
+              { "value": 4, "label": "4" }, { "value": 5, "label": "5" }, { "value": 6, "label": "6" }, { "value": 7, "label": "7" }
+            ]
+          },
+          { "type": "readout", "label": "n을 넣어 계산한 과정" },
+          {
+            "type": "chart",
+            "side": true,
+            "title": "시도 n별 대기 시간",
+            "actions": [{ "id": "reroll", "label": "표본 다시 뽑기" }],
+            "foot": "세로 눈금은 작은 값이 보이게 제곱근 눈금으로 그렸어요. 칸을 누르면 n이 바뀌어요."
+          }
+        ]
+      },
+      {
+        "name": "다시 보내는 요청",
+        "short": "요청",
+        "sub": "요청 4예요. 처음 요청과 내용도 키도 같아요.",
+        "covers": [3],
+        "blocks": [
+          {
+            "type": "code",
+            "label": "다시 보내는 HTTP 요청",
+            "lines": [
+              { "text": "**POST** /v1/bookings/1001/cancel HTTP/1.1" },
+              { "text": "Content-Type: application/json" },
+              { "text": "**Idempotency-Key:** 7f3c…", "piece": "key", "tag": "같은 키", "hint": "누르면 움직여요", "action": "demo", "unless": "noKey" },
+              { "text": "(Idempotency-Key 없음)", "style": "dim", "when": "noKey" },
+              { "text": "" },
+              { "text": "{\"reason\": \"customer_request\"}" }
+            ]
+          },
+          { "type": "text", "text": "보내는 때: 요청 3이 t=2.40초에 429를 받고 **{{wait2}}초** 뒤예요. 곧 t=**{{t}}초**예요. 대기는 2층 식의 n=2 값이에요." },
+          {
+            "type": "demo",
+            "side": true,
+            "title": "같은 키가 하는 일",
+            "lead": "429와 503은 처리하기 전에 거절한 응답이라 다시 보내도 괜찮아요. 문제는 처리했는지 모를 때예요. 첫 요청은 처리했는데 응답이 사라졌다고 해 봐요.",
+            "left": { "name": "우리 서버", "sub": "보내는 쪽" },
+            "right": { "name": "받는 쪽 서버", "sub": "받은 키" },
+            "counter": { "label": "취소 처리", "unit": "번", "warnAbove": 1 },
+            "play": "▶ 두 번 보내 보기",
+            "idle": "키 줄이나 아래 단추를 누르면 두 요청이 차례로 가요.",
+            "switch": { "var": "noKey", "label": "멱등 키 없이 보내기", "onText": "키를 뺐어요. 두 번 보내 봐요.", "offText": "키를 다시 달았어요. 두 번 보내 봐요." },
+            "steps": [
+              { "move": "right", "label": "요청 3 · 7f3c…", "count": 1, "ledger": "7f3c… → 취소함", "say": "첫 요청이 도착했어요. 받는 쪽은 취소를 처리해요.", "pause": 200 },
+              { "move": "left", "label": "응답 사라짐", "lost": true, "say": "받는 쪽은 처리했지만 응답이 사라졌어요. 보내는 쪽은 결과를 모르니 다시 보내요.", "pause": 520 },
+              { "move": "right", "label": "요청 4 · 7f3c…", "flash": true, "count": 1, "say": "한 번만 처리했어요. 받는 쪽이 이미 본 키(7f3c…)를 알아보고 저장한 결과를 돌려줘요.", "sayTone": "ok", "pause": 0 },
+              { "move": "left", "label": "200 취소됨", "tone": "ok", "pause": 0 }
+            ],
+            "altSteps": [
+              { "move": "right", "label": "요청 3 · 키 없음", "count": 1, "say": "첫 요청이 도착했어요. 받는 쪽은 취소를 처리해요.", "pause": 200 },
+              { "move": "left", "label": "응답 사라짐", "lost": true, "say": "받는 쪽은 처리했지만 응답이 사라졌어요. 보내는 쪽은 결과를 모르니 다시 보내요.", "pause": 520 },
+              { "move": "right", "label": "요청 4 · 키 없음", "count": 2, "say": "같은 취소를 두 번 처리했어요. 키가 없어서 받는 쪽은 두 요청이 같은지 몰라요.", "sayTone": "fail", "pause": 0 },
+              { "move": "left", "label": "200 또 취소함", "tone": "fail", "pause": 0 }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

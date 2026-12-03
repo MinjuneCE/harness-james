@@ -1,0 +1,52 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "jwt-structure",
+  "title": "JWT 구조",
+  "format": "anatomy",
+  "reason": "부분과 층이 있는 개념이라 분해도형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "JWT 분해도"
+    },
+    {
+      "id": "scene-2",
+      "title": "1층 헤더",
+      "covers": [
+        1
+      ]
+    },
+    {
+      "id": "scene-3",
+      "title": "2층 페이로드",
+      "covers": [
+        2
+      ]
+    },
+    {
+      "id": "scene-4",
+      "title": "3층 서명",
+      "covers": [
+        3
+      ]
+    },
+    {
+      "id": "scene-5",
+      "title": "페이로드를 바꾼 토큰 확인"
+    },
+    {
+      "id": "scene-6",
+      "title": "base64url · 글자로 적기"
+    },
+    {
+      "id": "scene-7",
+      "title": "alg · 서명 방법"
+    },
+    {
+      "id": "scene-8",
+      "title": "서명 · 세 번째 부분"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "backoff-jitter-lab",
+  "title": "지수 백오프와 지터",
+  "format": "lab",
+  "reason": "손잡이 숫자에 따라 결과가 바뀌는 개념이라 실험실형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "손잡이와 미리 맞춘 값"
+    },
+    {
+      "id": "scene-2",
+      "title": "재생 장치",
+      "covers": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "scene-3",
+      "title": "지표 카드와 (가) 시간별 부하",
+      "covers": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "scene-4",
+      "title": "(나) 성공까지 걸린 시간",
+      "covers": [
+        3
+      ]
+    },
+    {
+      "id": "scene-5",
+      "title": "해 보기 과제",
+      "covers": [
+        1,
+        2,
+        3
+      ]
+    }
+  ]
+}

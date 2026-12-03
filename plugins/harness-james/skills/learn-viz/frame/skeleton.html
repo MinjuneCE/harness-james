@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--@@TITLE@@--></title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@COMMON_CSS@@*/
+/* format template CSS goes here */
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<!--@@FRAME_TOP@@-->
+<main id="viz-stage" class="stage">
+<!--@@STAGE@@-->
+</main>
+<!--@@FRAME_BOTTOM@@-->
+</div>
+<script type="application/json" id="viz-data">/*@@DATA@@*/</script>
+<script type="application/json" id="viz-scenes">/*@@SCENES@@*/</script>
+<script>
+/*@@MODEL@@*/
+</script>
+<script>
+/*@@COMMON_JS@@*/
+/*@@ENGINE@@*/
+/* format template JS goes here: render the stage from DATA.stage, give every scene id="scene-N" */
+</script>
+</body>
+</html>

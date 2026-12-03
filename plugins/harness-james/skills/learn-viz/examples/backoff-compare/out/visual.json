@@ -1,0 +1,52 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "backoff-jitter-compare",
+  "title": "지수 백오프와 지터",
+  "format": "compare",
+  "reason": "맞대어 고를 방식이 있는 개념이라 나란히 비교형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "출발: 모두 503"
+    },
+    {
+      "id": "scene-2",
+      "title": "멈춘 동안 다시 두드림"
+    },
+    {
+      "id": "scene-3",
+      "title": "서버가 돌아온 뒤"
+    },
+    {
+      "id": "scene-4",
+      "title": "남은 사람들"
+    },
+    {
+      "id": "scene-5",
+      "title": "40명이 2초에 걸쳐 보내요",
+      "branch": "평소"
+    },
+    {
+      "id": "scene-6",
+      "title": "다시 보낼 일이 없어요",
+      "branch": "평소"
+    },
+    {
+      "id": "scene-7",
+      "title": "400명이 0.5초에 몰려요",
+      "branch": "순간 폭주"
+    },
+    {
+      "id": "scene-8",
+      "title": "다시 두드리는 파도",
+      "branch": "순간 폭주"
+    },
+    {
+      "id": "scene-9",
+      "title": "남은 사람들",
+      "branch": "순간 폭주"
+    }
+  ]
+}

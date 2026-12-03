@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>지수 백오프 실험실</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* lab: question line, then a bench (knob panel left and sticky on wide screens; apparatus, metric cards and charts right), then try-it tasks */
+.lab-question { display: grid; gap: 6px; }
+.lab-qlabel { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.lab-q { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.lab-bench { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lab-panel { position: sticky; top: 12px; display: grid; gap: 14px; }
+.lab-panel .panel-title { margin-bottom: 0; }
+.lab-main { display: grid; gap: 18px; min-width: 0; }
+.lab-group { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.lab-group > legend { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.lab-sep { height: 1px; background: var(--border); }
+.lab-knobs { display: grid; gap: 12px; min-width: 0; }
+.lab-knob { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; min-width: 0; }
+.lab-knob > label, .lab-klabel { font-size: 14px; }
+.lab-knob > output { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-knob input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; height: 24px; }
+.lab-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+.lab-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.lab-choice .seg { justify-self: start; }
+.lab-field { display: grid; gap: 4px; min-width: 0; }
+.lab-field > label { font-size: 14px; }
+.lab-field select { width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.lab-presets { display: grid; gap: 6px; }
+.lab-preset { justify-content: flex-start; text-align: left; font-size: 14px; line-height: 1.3; }
+.lab-canvas { display: block; width: 100%; height: 250px; border-radius: 8px; background: var(--sunk); }
+.lab-app-legend { margin-top: 8px; }
+.lab-app-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-mk-idle { border-radius: 50%; border: 1.5px solid var(--muted); }
+.lab-transport { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 12px; }
+.lab-scrub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
+.lab-scrub input { width: 100%; accent-color: var(--accent); margin: 0; }
+.lab-scrub output { font-size: 13px; color: var(--muted); min-width: 4.5em; text-align: right; }
+.lab-app .keys { margin-top: 8px; }
+.lab-app > .hint { margin-top: 4px; }
+.lab-results { display: grid; gap: 18px; min-width: 0; }
+.lab-metrics { display: grid; grid-template-columns: repeat(var(--lab-mcols, 4), minmax(0, 1fr)); gap: 10px; }
+.lab-metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.lab-mlabel { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.lab-mval { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lab-mval small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.lab-mprev { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lab-mprev b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.lab-mprev span { white-space: nowrap; }
+.lab-mprev .lab-good { color: var(--ok); font-weight: 600; }
+.lab-mprev .lab-bad { color: var(--fail); font-weight: 600; }
+.lab-mnote { font-size: 12px; color: var(--muted); }
+.lab-ctools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lab-chart { position: relative; width: 100%; min-height: 200px; }
+.lab-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lab-chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.lab-chart .lab-vlabel { fill: var(--text); font-weight: 600; }
+.lab-lg-line { display: inline-block; width: 22px; height: 0; border-top: 2px dashed var(--muted); }
+.lab-lg-cap { display: inline-block; width: 22px; height: 0; border-top: 2px dotted var(--muted); }
+.lab-lg-band { display: inline-block; width: 14px; height: 12px; background: var(--band-alert); border-left: 2px solid var(--fail); }
+.lab-lg-hatch { background-image: repeating-linear-gradient(45deg, var(--giveup) 0 2px, transparent 2px 5px); }
+.lab-table { margin-top: 10px; font-size: 13px; }
+.lab-table summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.lab-tscroll { overflow-x: auto; margin-top: 8px; }
+.lab-tscroll table { border-collapse: collapse; width: 100%; }
+.lab-tscroll th, .lab-tscroll td { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: right; white-space: nowrap; }
+.lab-tscroll th:first-child, .lab-tscroll td:first-child { text-align: left; }
+.lab-tasks-wrap { display: grid; gap: 4px; }
+.lab-tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.lab-task { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; align-content: start; }
+.lab-tno { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.lab-tbody { display: grid; gap: 6px; }
+.lab-tbody p { font-size: 14px; }
+.lab-task > .btn { justify-self: start; }
+.lab-tmsg:empty { display: none; }
+.lab-ans summary { cursor: pointer; color: var(--accent); font-size: 14px; width: fit-content; }
+.lab-ans p { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 14px; }
+.lab-v { font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) {
+  .lab-bench { grid-template-columns: minmax(0, 1fr); }
+  .lab-panel { position: static; }
+  .lab-mval { font-size: 22px; }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  .lab-knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+}
+@media (max-width: 600px) {
+  .lab-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-metrics.lab-odd > .lab-metric:last-child { grid-column: 1 / -1; }
+  .lab-transport { grid-template-columns: auto auto minmax(0, 1fr); }
+  .lab-transport .lab-scrub { grid-column: 1 / -1; order: 5; }
+  .lab-q { font-size: 18px; }
+  .lab-canvas { height: 220px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="lab"><b>형식 ②</b> 실험실형</span>
+<span class="reason" id="viz-reason" data-kind="auto">손잡이 숫자에 따라 결과가 바뀌는 개념이라 실험실형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">지수 백오프와 지터</h1>
+<p class="lead" id="viz-definition">실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고(<span class="term" data-term="backoff" tabindex="0">지수 백오프</span>) 조금씩 흩뜨리는(<span class="term" data-term="jitter" tabindex="0">지터</span>) 방법이에요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>바로 다시 보내면 서버가 돌아온 순간에 요청이 한꺼번에 몰려요.</li><li>간격만 늘리면 요청이 여전히 같은 순간에 몰려요.</li><li><span class="term" data-term="jitter" tabindex="0">지터</span>를 넣으면 부하가 낮게 퍼지고 성공이 늘어요.</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<section class="panel lab-question" aria-labelledby="lab-q">
+<span class="lab-qlabel">오늘의 실험</span>
+<p class="lab-q" id="lab-q">다시 보내는 간격을 늘리면 서버는 편해질까?</p>
+<p class="hint">손잡이를 바꾸면 그래프와 지표를 바로 다시 계산해요. 실행을 누르면 시간을 따라 재생해요.</p>
+</section>
+<div class="lab-bench">
+<aside class="panel lab-panel" id="scene-1" aria-labelledby="lab-panel-title">
+<div class="panel-title"><h2 id="lab-panel-title">손잡이</h2><span class="hint">바꾸면 바로 다시 계산해요</span></div>
+<div class="lab-field"><label for="lab-scenario">상황</label><select id="lab-scenario"><option value="outage">서버 3초 멈춤</option><option value="normal">평소</option><option value="burst">순간 폭주</option><option value="" disabled>직접 맞춘 값</option></select><span class="hint" id="lab-scn-note"></span></div><fieldset class="lab-group"><legend>미리 맞춘 방식</legend><div class="lab-presets" id="lab-presets"><button type="button" class="btn lab-preset" data-preset="fixed" aria-pressed="false"><span class="sw" style="background:var(--s1)"></span><span>고정 간격</span></button><button type="button" class="btn lab-preset" data-preset="exp" aria-pressed="false"><span class="sw" style="background:var(--s2)"></span><span>지수 백오프</span></button><button type="button" class="btn lab-preset" data-preset="jitter" aria-pressed="false"><span class="sw" style="background:var(--s3)"></span><span>지수 백오프 + 전체 지터</span></button><button type="button" class="btn lab-preset" data-preset="equal" aria-pressed="false"><span class="sw" style="background:var(--s4)"></span><span>지수 백오프 + 반반 지터</span></button></div></fieldset><fieldset class="lab-group"><legend>다시 보내는 쪽</legend><div class="lab-knobs"><div class="lab-knob" data-knob="clients"><label for="lab-k-clients">사용자 수</label><output id="lab-o-clients" for="lab-k-clients">200명</output><input type="range" id="lab-k-clients" min="10" max="1000" step="10" value="200"><span class="lab-ends" aria-hidden="true"><span>10명</span><span>1,000명</span></span></div><div class="lab-knob" data-knob="base"><label for="lab-k-base">첫 간격(base)</label><output id="lab-o-base" for="lab-k-base">1.0초</output><input type="range" id="lab-k-base" min="0.1" max="2" step="0.1" value="1"><span class="lab-ends" aria-hidden="true"><span>0.1초</span><span>2.0초</span></span></div><div class="lab-knob" data-knob="factor"><label for="lab-k-factor">배수</label><output id="lab-o-factor" for="lab-k-factor">×1.0</output><input type="range" id="lab-k-factor" min="1" max="3" step="0.1" value="1"><span class="lab-ends" aria-hidden="true"><span>×1.0</span><span>×3.0</span></span></div><div class="lab-knob" data-knob="cap"><label for="lab-k-cap">최대 간격(cap)</label><output id="lab-o-cap" for="lab-k-cap">32초</output><input type="range" id="lab-k-cap" min="2" max="60" step="1" value="32"><span class="lab-ends" aria-hidden="true"><span>2초</span><span>60초</span></span></div><div class="lab-knob" data-knob="maxRetries"><label for="lab-k-maxRetries">최대 재시도</label><output id="lab-o-maxRetries" for="lab-k-maxRetries">6번</output><input type="range" id="lab-k-maxRetries" min="1" max="10" step="1" value="6"><span class="lab-ends" aria-hidden="true"><span>1번</span><span>10번</span></span></div><div class="lab-knob lab-choice" data-knob="jitter"><span class="lab-klabel" aria-hidden="true"><span class="term" data-term="jitter" tabindex="0">지터</span></span><fieldset class="seg"><legend><span class="term" data-term="jitter" tabindex="0">지터</span></legend><label><input type="radio" name="lab-k-jitter" value="none" checked><span>없음</span></label><label><input type="radio" name="lab-k-jitter" value="full"><span>전체</span></label><label><input type="radio" name="lab-k-jitter" value="equal"><span>반반</span></label></fieldset></div></div></fieldset><div class="lab-sep"></div><fieldset class="lab-group"><legend>서버</legend><div class="lab-knobs"><div class="lab-knob" data-knob="downSec"><label for="lab-k-downSec">서버 멈춘 시간</label><output id="lab-o-downSec" for="lab-k-downSec">3.0초</output><input type="range" id="lab-k-downSec" min="0" max="10" step="0.5" value="3"><span class="lab-ends" aria-hidden="true"><span>0.0초</span><span>10.0초</span></span></div><div class="lab-knob" data-knob="capacity"><label for="lab-k-capacity">처리량</label><output id="lab-o-capacity" for="lab-k-capacity">40/초</output><input type="range" id="lab-k-capacity" min="10" max="200" step="10" value="40"><span class="lab-ends" aria-hidden="true"><span>10/초</span><span>200/초</span></span></div></div></fieldset>
+</aside>
+<div class="lab-main">
+<section class="panel lab-app" id="scene-2" aria-labelledby="lab-app-title" tabindex="-1">
+<div class="panel-title"><h2 id="lab-app-title">재생 장치</h2><span class="hint" id="lab-app-sub"></span></div>
+
+<canvas class="lab-canvas" id="lab-canvas" tabindex="0" role="img" aria-label="클라이언트 점이 서버로 요청을 보내는 모형"></canvas>
+<div class="legend lab-app-legend" id="lab-app-legend" aria-live="polite"></div>
+<div class="lab-transport">
+<button type="button" class="btn primary" id="lab-play" aria-keyshortcuts="Space">▶ 실행</button>
+<button type="button" class="btn" id="lab-restart">◀◀ 처음</button>
+<div class="lab-scrub"><label class="sr-only" for="lab-time">재생 시각</label><input type="range" id="lab-time" min="0" max="1" step="0.1" value="1"><output id="lab-time-out" for="lab-time">—</output></div>
+<fieldset class="seg lab-speed"><legend>빠르기</legend><label><input type="radio" name="lab-speed" value="1"><span>1×</span></label><label><input type="radio" name="lab-speed" value="4" checked><span>4×</span></label></fieldset>
+</div>
+<p class="keys">장치에 포커스를 두고 <kbd>Space</kbd>로 재생하거나 멈춰요. <kbd>←</kbd> <kbd>→</kbd>로 1초씩 옮겨요.</p>
+<p class="hint">날아가는 점은 눈으로 보라고 넣었어요. 모형의 네트워크 지연은 0이에요.</p>
+</section>
+<section class="lab-results" id="scene-3" aria-labelledby="lab-chart-title-1">
+<h2 class="sr-only" id="lab-chart-title-1">지표와 (가) 시간별 부하</h2>
+<div class="lab-metrics" id="lab-metrics"><div class="lab-metric" data-metric="served"><div class="lab-mlabel"><span class="mk mk-ok" aria-hidden="true"></span>성공</div><div class="lab-mval"><span class="lab-mnum">—</span><small>명</small></div><div class="lab-mprev">손잡이를 바꾸면 방금 전과 비교해요.</div><div class="lab-mnote"></div></div><div class="lab-metric" data-metric="gaveUp"><div class="lab-mlabel"><span class="mk mk-giveup" aria-hidden="true"></span>포기</div><div class="lab-mval"><span class="lab-mnum">—</span><small>명</small></div><div class="lab-mprev">손잡이를 바꾸면 방금 전과 비교해요.</div><div class="lab-mnote"></div></div><div class="lab-metric" data-metric="calls"><div class="lab-mlabel">총 호출</div><div class="lab-mval"><span class="lab-mnum">—</span><small>번</small></div><div class="lab-mprev">손잡이를 바꾸면 방금 전과 비교해요.</div><div class="lab-mnote"></div></div><div class="lab-metric" data-metric="peakAfterUpPerSec"><div class="lab-mlabel">돌아온 뒤 최대 부하</div><div class="lab-mval"><span class="lab-mnum">—</span><small>/초</small></div><div class="lab-mprev">손잡이를 바꾸면 방금 전과 비교해요.</div><div class="lab-mnote"></div></div><div class="lab-metric" data-metric="p50DoneSec"><div class="lab-mlabel">절반 성공 시각</div><div class="lab-mval"><span class="lab-mnum">—</span><small>초</small></div><div class="lab-mprev">손잡이를 바꾸면 방금 전과 비교해요.</div><div class="lab-mnote"></div></div></div>
+<div class="panel lab-ccard"><div class="panel-title"><h2>(가) 시간별 부하</h2><span class="hint">1초 동안 서버에 닿은 요청 수예요.</span></div>
+<div class="lab-ctools"><div class="legend" id="lab-legend-load"></div><fieldset class="seg lab-views"><legend>보는 범위</legend><label><input type="radio" name="lab-view-load" value="25"><span>앞 25초</span></label><label><input type="radio" name="lab-view-load" value="70" checked><span>70초 전체</span></label></fieldset></div>
+<div class="lab-chart" id="lab-chart-load" data-chart="load"></div><details class="lab-table"><summary>표로 보기(0–24초)</summary><div class="lab-tscroll" id="lab-table-load"></div></details></div>
+</section>
+<section class="panel lab-ccard" id="scene-4" aria-label="(나) 성공까지 걸린 시간"><div class="panel-title"><h2>(나) 성공까지 걸린 시간</h2><span class="hint">처음 보낸 때부터 성공까지예요. 구간 폭은 두 배씩 넓어요.</span></div>
+<div class="lab-ctools"><div class="legend" id="lab-legend-dist"></div></div>
+<div class="lab-chart" id="lab-chart-dist" data-chart="dist"></div></section>
+</div>
+</div>
+<section class="lab-tasks-wrap" id="scene-5" aria-labelledby="lab-tasks-title">
+<div class="panel-title"><h2 id="lab-tasks-title">해 보기 과제</h2><span class="hint">누르면 손잡이가 그 값으로 바뀌어요.</span></div>
+<div class="lab-tasks"><article class="panel lab-task" data-task="0">
+<span class="lab-tno">과제 1</span>
+<div class="lab-tbody"><h3>지터를 끄고 사용자를 1,000명으로</h3><p>서버 3초 멈춤과 지수 백오프에서 사용자만 200명에서 1,000명으로 늘려요.</p></div>
+<button type="button" class="btn" data-task-set="0">손잡이 맞추기</button>
+<span class="hint lab-tmsg" aria-live="polite"></span>
+<details class="lab-ans"><summary>무엇이 보이나요?</summary><p>파도가 같은 순간에 솟아요. 1,000명 가운데 <span class="lab-v" data-ph="{served}">—</span>명만 성공하고 <span class="lab-v" data-ph="{gaveUp}">—</span>명이 포기해요. 돌아온 뒤 최대 부하는 <span class="lab-v" data-ph="{peakAfterUpPerSec}">—</span>/초예요.</p></details>
+</article><article class="panel lab-task" data-task="1">
+<span class="lab-tno">과제 2</span>
+<div class="lab-tbody"><h3>지수 백오프에서 지터만 켜기</h3><p>서버 3초 멈춤과 지수 백오프에서 지터를 전체로 바꿔요. 흐린 선이 지터 없는 결과예요.</p></div>
+<button type="button" class="btn" data-task-set="1">손잡이 맞추기</button>
+<span class="hint lab-tmsg" aria-live="polite"></span>
+<details class="lab-ans"><summary>무엇이 보이나요?</summary><p>돌아온 뒤 최대 부하가 <span class="lab-v" data-ph="{from.peakAfterUpPerSec}">—</span>/초에서 <span class="lab-v" data-ph="{peakAfterUpPerSec}">—</span>/초로 내려가요. 성공은 <span class="lab-v" data-ph="{from.served}">—</span>명에서 <span class="lab-v" data-ph="{served}">—</span>명으로 늘어요. 다만 첫 1초에는 지터 쪽이 <span class="lab-v" data-ph="{firstSecLoad}">—</span>번으로 더 자주 두드려요.</p></details>
+</article><article class="panel lab-task" data-task="2">
+<span class="lab-tno">과제 3</span>
+<div class="lab-tbody"><h3>평소 상황에서 방식 바꿔 보기</h3><p>평소 상황에서 고정 간격을 지수 백오프 + 전체 지터로 바꿔요.</p></div>
+<button type="button" class="btn" data-task-set="2">손잡이 맞추기</button>
+<span class="hint lab-tmsg" aria-live="polite"></span>
+<details class="lab-ans"><summary>무엇이 보이나요?</summary><p>두 결과가 겹쳐요. 실패가 없어서 둘 다 성공 <span class="lab-v" data-ph="{served}">—</span>명, 총 호출 <span class="lab-v" data-ph="{calls}">—</span>번이에요. 다시 보내는 방식은 실패가 생길 때만 차이를 내요.</p></details>
+</article></div>
+</section>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>바로 다시 보내면 서버가 돌아온 순간에 모두가 몰려요. 고정 간격은 최대 200/초이고 성공은 80명이에요.</li><li>간격만 늘리면 파도가 같은 순간에 몰려요. 지수 백오프는 성공 100명이고 마지막 성공은 63.4초예요.</li><li><span class="term" data-term="jitter" tabindex="0">지터</span>로 기다림을 흩뜨리면 부하가 낮게 퍼져요. 최대 부하는 75/초이고 성공은 199명이에요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ 지터를 넣으면 처음부터 부하가 줄어요.</span><br><span class="fix"><strong>아니에요.</strong> 첫 대기가 0~1초라서 처음 1초에는 384번으로 더 자주 두드려요. 차이는 서버가 돌아온 뒤에 나요.</span></p><p><span class="no">✕ 간격만 늘리면 서버가 편해져요.</span><br><span class="fix"><strong>모두 같은 간격을 쓰면 파도가 함께 움직여요.</strong> 멈춘 3초 동안은 어느 방식도 다 실패해요.</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>네트워크 지연은 0이에요.</li><li>서버 처리량은 고정이에요. 넘치면 <span class="term" data-term="r429" tabindex="0">429 응답</span>을 줘요.</li><li>서버가 멈춘 동안은 모든 요청에 <span class="term" data-term="r503" tabindex="0">503 응답</span>을 줘요.</li><li>시간은 100ms 단위로 계산해요.</li><li>난수 시드는 42로 고정해요. 같은 손잡이 값은 늘 같은 결과를 내요.</li><li>이 모형의 서버는 <span class="term" data-term="retry-after" tabindex="0">Retry-After</span>(다시 보낼 때를 알려 주는 머리글)를 보내지 않아요.</li><li>재시도는 <span class="term" data-term="idem" tabindex="0">멱등</span>인 요청에만 안전해요. 이 모형은 이 점을 다루지 않아요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="backoff" tabindex="0">지수 백오프</span></li><li><span class="term" data-term="jitter" tabindex="0">지터</span></li><li><span class="term" data-term="r429" tabindex="0">429 응답</span></li><li><span class="term" data-term="r503" tabindex="0">503 응답</span></li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span></li><li><span class="term" data-term="idem" tabindex="0">멱등</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" target="_blank" rel="noopener">AWS Architecture Blog, Exponential Backoff And Jitter</a></li><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Amazon Builders&#39; Library, Timeouts, retries, and backoff with jitter</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6585#section-4" target="_blank" rel="noopener">RFC 6585 §4 (429)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" target="_blank" rel="noopener">RFC 9110 §10.2.3 (Retry-After)</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz 지수 백오프와 지터">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz 지수 백오프와 지터</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"backoff-jitter-lab","title":"지수 백오프와 지터","docTitle":"지수 백오프 실험실","format":"lab","reason":{"kind":"auto","text":"손잡이 숫자에 따라 결과가 바뀌는 개념이라 실험실형으로 보여 줘요."},"definition":"실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.","learn":["바로 다시 보내면 서버가 돌아온 순간에 요청이 한꺼번에 몰려요.","간격만 늘리면 요청이 여전히 같은 순간에 몰려요.","[[jitter]]를 넣으면 부하가 낮게 퍼지고 성공이 늘어요."],"terms":{"backoff":{"name":"지수 백오프","def":"실패할 때마다 다음 대기의 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 대기는 `min(cap, base × 2ⁿ)`이에요."},"jitter":{"name":"지터","def":"계산한 대기에 무작위 값을 섞는 일이에요. 전체 지터는 0과 상한 사이에서 골라요. 반반 지터는 상한의 절반에 나머지 절반 안의 무작위 값을 더해요."},"r429":{"name":"429 응답","def":"요청이 너무 많으니 천천히 보내라는 응답이에요(RFC 6585 §4)."},"r503":{"name":"503 응답","def":"서버가 지금 요청을 받을 수 없다는 응답이에요."},"retry-after":{"name":"Retry-After","def":"서버가 다시 보낼 때까지 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 실제 대기는 `max(Retry-After, 백오프 계산값)`이에요."},"idem":{"name":"멱등","def":"같은 요청을 두 번 받아도 결과가 같은 성질이에요. 멱등이 아니면 멱등 키를 붙여야 재시도가 안전해요."}},"recap":{"core":["바로 다시 보내면 서버가 돌아온 순간에 모두가 몰려요. 고정 간격은 최대 200/초이고 성공은 80명이에요.","간격만 늘리면 파도가 같은 순간에 몰려요. 지수 백오프는 성공 100명이고 마지막 성공은 63.4초예요.","[[jitter]]로 기다림을 흩뜨리면 부하가 낮게 퍼져요. 최대 부하는 75/초이고 성공은 199명이에요."],"myths":[{"claim":"지터를 넣으면 처음부터 부하가 줄어요.","fix":"**아니에요.** 첫 대기가 0~1초라서 처음 1초에는 384번으로 더 자주 두드려요. 차이는 서버가 돌아온 뒤에 나요."},{"claim":"간격만 늘리면 서버가 편해져요.","fix":"**모두 같은 간격을 쓰면 파도가 함께 움직여요.** 멈춘 3초 동안은 어느 방식도 다 실패해요."}],"simplified":["네트워크 지연은 0이에요.","서버 처리량은 고정이에요. 넘치면 [[r429]]을 줘요.","서버가 멈춘 동안은 모든 요청에 [[r503]]을 줘요.","시간은 100ms 단위로 계산해요.","난수 시드는 42로 고정해요. 같은 손잡이 값은 늘 같은 결과를 내요.","이 모형의 서버는 [[retry-after]](다시 보낼 때를 알려 주는 머리글)를 보내지 않아요.","재시도는 [[idem]]인 요청에만 안전해요. 이 모형은 이 점을 다루지 않아요."]},"sources":[{"label":"AWS Architecture Blog, Exponential Backoff And Jitter","url":"https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"},{"label":"Amazon Builders' Library, Timeouts, retries, and backoff with jitter","url":"https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"},{"label":"RFC 6585 §4 (429)","url":"https://www.rfc-editor.org/rfc/rfc6585#section-4"},{"label":"RFC 9110 §10.2.3 (Retry-After)","url":"https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3"}],"stage":{"question":"다시 보내는 간격을 늘리면 서버는 편해질까?","hint":"손잡이를 바꾸면 그래프와 지표를 바로 다시 계산해요. 실행을 누르면 시간을 따라 재생해요.","groups":[{"id":"client","label":"다시 보내는 쪽"},{"id":"server","label":"서버"}],"knobs":[{"id":"clients","label":"사용자 수","group":"client","min":10,"max":1000,"step":10,"unit":"명","value":200},{"id":"base","label":"첫 간격(base)","group":"client","min":0.1,"max":2,"step":0.1,"unit":"초","decimals":1,"value":1},{"id":"factor","label":"배수","group":"client","min":1,"max":3,"step":0.1,"prefix":"×","decimals":1,"value":1},{"id":"cap","label":"최대 간격(cap)","group":"client","min":2,"max":60,"step":1,"unit":"초","value":32},{"id":"maxRetries","label":"최대 재시도","group":"client","min":1,"max":10,"step":1,"unit":"번","value":6},{"id":"jitter","label":"[[jitter]]","group":"client","kind":"choice","value":"none","options":[{"value":"none","label":"없음"},{"value":"full","label":"전체"},{"value":"equal","label":"반반"}]},{"id":"downSec","label":"서버 멈춘 시간","group":"server","min":0,"max":10,"step":0.5,"unit":"초","decimals":1,"value":3},{"id":"capacity","label":"처리량","group":"server","min":10,"max":200,"step":10,"unit":"/초","value":40}],"presets":{"label":"미리 맞춘 방식","items":[{"id":"fixed","label":"고정 간격","series":1,"values":{"base":1,"factor":1,"cap":32,"maxRetries":6,"jitter":"none"}},{"id":"exp","label":"지수 백오프","series":2,"values":{"base":1,"factor":2,"cap":32,"maxRetries":6,"jitter":"none"}},{"id":"jitter","label":"지수 백오프 + 전체 지터","series":3,"values":{"base":1,"factor":2,"cap":32,"maxRetries":6,"jitter":"full"}},{"id":"equal","label":"지수 백오프 + 반반 지터","series":4,"values":{"base":1,"factor":2,"cap":32,"maxRetries":6,"jitter":"equal"}}]},"scenarios":{"label":"상황","items":[{"id":"outage","label":"서버 3초 멈춤","note":"200명이 처음 0.5초 안에 첫 요청을 보내요.","values":{"clients":200,"spreadSec":0.5,"downSec":3,"capacity":40}},{"id":"normal","label":"평소","note":"40명이 2초에 걸쳐 첫 요청을 보내요.","values":{"clients":40,"spreadSec":2,"downSec":0,"capacity":40}},{"id":"burst","label":"순간 폭주","note":"400명이 0.5초 안에 한꺼번에 보내요.","values":{"clients":400,"spreadSec":0.5,"downSec":0,"capacity":40}}]},"start":{"scenario":"outage","preset":"fixed"},"apparatus":{"title":"재생 장치","label":"클라이언트 점이 서버로 요청을 보내는 모형","unit":"초","step":0.1,"keyStep":1,"speeds":[1,4],"speed":4,"note":"날아가는 점은 눈으로 보라고 넣었어요. 모형의 네트워크 지연은 0이에요.","covers":[1,2,3]},"metrics":[{"key":"served","label":"성공","unit":"명","mark":"ok","better":"up"},{"key":"gaveUp","label":"포기","unit":"명","mark":"giveup","better":"down"},{"key":"calls","label":"총 호출","unit":"번","better":"down"},{"key":"peakAfterUpPerSec","label":"돌아온 뒤 최대 부하","unit":"/초","better":"down"},{"key":"p50DoneSec","label":"절반 성공 시각","unit":"초","decimals":1,"better":"down"}],"charts":[{"id":"load","kind":"time","title":"(가) 시간별 부하","sub":"1초 동안 서버에 닿은 요청 수예요.","xLabel":"초","unit":"번","views":[{"label":"앞 25초","upTo":25},{"label":"70초 전체","upTo":70}],"table":{"label":"표로 보기(0–24초)","rows":25},"covers":[1,2]},{"id":"dist","kind":"bars","title":"(나) 성공까지 걸린 시간","sub":"처음 보낸 때부터 성공까지예요. 구간 폭은 두 배씩 넓어요.","xLabel":"성공까지 걸린 시간(초)","unit":"명","covers":[3]}],"tasks":{"title":"해 보기 과제","covers":[1,2,3],"items":[{"title":"지터를 끄고 사용자를 1,000명으로","text":"서버 3초 멈춤과 지수 백오프에서 사용자만 200명에서 1,000명으로 늘려요.","from":{"scenario":"outage","preset":"exp"},"set":{"values":{"clients":1000}},"answer":"파도가 같은 순간에 솟아요. 1,000명 가운데 {served}명만 성공하고 {gaveUp}명이 포기해요. 돌아온 뒤 최대 부하는 {peakAfterUpPerSec}/초예요."},{"title":"지수 백오프에서 지터만 켜기","text":"서버 3초 멈춤과 지수 백오프에서 지터를 전체로 바꿔요. 흐린 선이 지터 없는 결과예요.","from":{"scenario":"outage","preset":"exp"},"set":{"preset":"jitter"},"answer":"돌아온 뒤 최대 부하가 {from.peakAfterUpPerSec}/초에서 {peakAfterUpPerSec}/초로 내려가요. 성공은 {from.served}명에서 {served}명으로 늘어요. 다만 첫 1초에는 지터 쪽이 {firstSecLoad}번으로 더 자주 두드려요."},{"title":"평소 상황에서 방식 바꿔 보기","text":"평소 상황에서 고정 간격을 지수 백오프 + 전체 지터로 바꿔요.","from":{"scenario":"normal","preset":"fixed"},"set":{"preset":"jitter"},"answer":"두 결과가 겹쳐요. 실패가 없어서 둘 다 성공 {served}명, 총 호출 {calls}번이에요. 다시 보내는 방식은 실패가 생길 때만 차이를 내요."}]}}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"손잡이와 미리 맞춘 값"},{"id":"scene-2","title":"재생 장치","covers":[1,2,3]},{"id":"scene-3","title":"지표 카드와 (가) 시간별 부하","covers":[1,2]},{"id":"scene-4","title":"(나) 성공까지 걸린 시간","covers":[3]},{"id":"scene-5","title":"해 보기 과제","covers":[1,2,3]}]</script>
+<script>
+// backoff-lab model: shared retry simulation + MODEL for the lab template.
+// ---- shared retry simulation: copy this block unchanged into every page that shows load numbers ----
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const SCENARIOS = {
+  outage: { label: '서버 3초 멈춤', clients: 200, spreadSec: 0.5, downSec: 3, capacityPerSec: 40 },
+  normal: { label: '평소', clients: 40, spreadSec: 2, downSec: 0, capacityPerSec: 40 },
+  burst:  { label: '순간 폭주', clients: 400, spreadSec: 0.5, downSec: 0, capacityPerSec: 40 },
+};
+const BASE_PARAMS = { base: 1, factor: 2, cap: 32, maxRetries: 6, jitter: 'none' };
+const POLICIES = {
+  fixed:  { label: '고정 간격',          params: { ...BASE_PARAMS, factor: 1 } },
+  exp:    { label: '지수 백오프',        params: { ...BASE_PARAMS } },
+  jitter: { label: '지수 백오프 + 지터', params: { ...BASE_PARAMS, jitter: 'full' } },
+};
+function backoffWait(n, p, rnd) {
+  const ceil = Math.min(p.cap, p.base * Math.pow(p.factor, n));
+  if (p.jitter === 'full') return rnd() * ceil;
+  if (p.jitter === 'equal') return ceil / 2 + rnd() * (ceil / 2);
+  return ceil;
+}
+function simulate(scenario, params, opts = {}) {
+  const tickSec = opts.tickSec ?? 0.1, horizonSec = opts.horizonSec ?? 70, seed = opts.seed ?? 42;
+  const rnd = mulberry32(seed);
+  const nTicks = Math.round(horizonSec / tickSec);
+  const capPerTick = scenario.capacityPerSec * tickSec;
+  const clients = Array.from({ length: scenario.clients }, (_, id) => ({ id, next: rnd() * scenario.spreadSec, fails: 0, state: 'waiting', doneAt: null }));
+  const load = new Array(nTicks).fill(0), okT = new Array(nTicks).fill(0), failT = new Array(nTicks).fill(0), giveupT = new Array(nTicks).fill(0);
+  const events = []; // { t, id, result: 'ok' | 'fail' | 'giveup', code, wait }
+  let credit = 0;
+  for (let k = 0; k < nTicks; k++) {
+    const t0 = k * tickSec, t1 = t0 + tickSec;
+    const arriving = clients.filter((c) => c.state === 'waiting' && c.next < t1).sort((a, b) => a.next - b.next);
+    const up = t0 >= scenario.downSec;
+    let budget = 0;
+    if (up) { credit += capPerTick; budget = Math.floor(credit + 1e-9); credit -= budget; } else { credit = 0; }
+    load[k] = arriving.length;
+    for (const c of arriving) {
+      const at = Math.max(c.next, t0);
+      if (up && budget > 0) {
+        budget--; c.state = 'done'; c.doneAt = at; okT[k]++;
+        events.push({ t: at, id: c.id, result: 'ok', code: 200 });
+        continue;
+      }
+      const code = up ? 429 : 503;
+      if (c.fails >= params.maxRetries) {
+        c.state = 'gaveup'; giveupT[k]++; failT[k]++;
+        events.push({ t: at, id: c.id, result: 'giveup', code });
+        continue;
+      }
+      const wait = backoffWait(c.fails, params, rnd);
+      c.fails++; c.next = at + wait; failT[k]++;
+      events.push({ t: at, id: c.id, result: 'fail', code, wait });
+    }
+  }
+  const served = clients.filter((c) => c.state === 'done');
+  const doneTimes = served.map((c) => c.doneAt).sort((a, b) => a - b);
+  // busiest 1-second window, overall and after the server is back up
+  let peakPerSec = 0, peakAfterUpPerSec = 0;
+  const w = Math.round(1 / tickSec), upTick = Math.ceil(scenario.downSec / tickSec - 1e-9);
+  for (let k = 0; k + w <= nTicks; k++) {
+    let s = 0; for (let j = k; j < k + w; j++) s += load[j];
+    peakPerSec = Math.max(peakPerSec, s);
+    if (k >= upTick) peakAfterUpPerSec = Math.max(peakAfterUpPerSec, s);
+  }
+  const calls = load.reduce((a, b) => a + b, 0);
+  const pct = (q) => (doneTimes.length ? doneTimes[Math.min(doneTimes.length - 1, Math.floor(q * (doneTimes.length - 1)))] : null);
+  return {
+    tickSec, load, ok: okT, fail: failT, giveup: giveupT, events,
+    metrics: {
+      clients: scenario.clients, calls, served: served.length, gaveUp: clients.filter((c) => c.state === 'gaveup').length,
+      stillWaiting: clients.filter((c) => c.state === 'waiting').length,
+      wasted: calls - served.length, peakPerSec, peakAfterUpPerSec, capacityPerSec: scenario.capacityPerSec,
+      p50DoneSec: pct(0.5), lastDoneSec: doneTimes.length ? doneTimes[doneTimes.length - 1] : null,
+    },
+  };
+}
+// ---- end of shared block ----
+
+// ---- lab model: knob values → series, metrics, charts; draw() paints the apparatus at time t ----
+const MODEL = (() => {
+  const HORIZON = 70;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const n0 = (x) => Number(x).toLocaleString('en-US');
+  const JIT = { none: '지터 없음', full: '전체 지터', equal: '반반 지터' };
+  const BINS = [['0–1초', '0–1'], ['1–2초', '1–2'], ['2–4초', '2–4'], ['4–8초', '4–8'], ['8–16초', '8–16'], ['16–32초', '16–32'], ['32–64초', '32–64'], ['64초 넘게', '64+']];
+  const FLIGHT = 0.35;
+
+  const seriesOf = (v) => (v.jitter === 'full' ? 3 : v.jitter === 'equal' ? 4 : near(v.factor, 1) ? 1 : 2);
+  const labelOf = (v) => (near(v.factor, 1) ? `고정 ${v.base.toFixed(1)}초 · ${JIT[v.jitter]}` : `×${v.factor.toFixed(1)} · ${JIT[v.jitter]}`);
+
+  function analyze(v) {
+    const scenario = { label: '', clients: v.clients, spreadSec: v.spreadSec ?? 0.5, downSec: v.downSec, capacityPerSec: v.capacity };
+    const params = { base: v.base, factor: v.factor, cap: v.cap, maxRetries: v.maxRetries, jitter: v.jitter };
+    const r = simulate(scenario, params, { horizonSec: HORIZON });
+    const per = Math.round(1 / r.tickSec);
+    const perSec = [];
+    const okSec = [];
+    const failSec = [];
+    for (let k = 0; k < r.load.length; k += per) {
+      let a = 0;
+      let o = 0;
+      let f = 0;
+      for (let j = k; j < k + per; j += 1) { a += r.load[j]; o += r.ok[j]; f += r.fail[j]; }
+      perSec.push(a); okSec.push(o); failSec.push(f);
+    }
+    const first = new Map();
+    const bins = BINS.map(() => 0);
+    for (const e of r.events) {
+      if (!first.has(e.id)) first.set(e.id, e.t);
+      if (e.result === 'ok') {
+        const d = e.t - first.get(e.id);
+        bins[d < 1 ? 0 : Math.min(BINS.length - 1, Math.floor(Math.log2(d)) + 1)] += 1;
+      }
+    }
+    const m = r.metrics;
+    const cats = BINS.map(([label, short], i) => ({ label, short, value: bins[i], tip: `${label} 걸려 성공` }));
+    cats.push({ label: '포기', value: m.gaveUp, kind: 'giveup', tip: '최대 재시도를 다 쓰고 포기' });
+    if (m.stillWaiting) cats.push({ label: `${HORIZON}초에 대기`, value: m.stillWaiting, kind: 'muted', tip: `${HORIZON}초가 끝날 때 아직 기다림` });
+    return {
+      duration: HORIZON,
+      series: seriesOf(v),
+      label: labelOf(v),
+      metrics: { ...m, firstSecLoad: perSec[0] },
+      notes: {
+        served: `전체 ${n0(m.clients)}명 가운데`,
+        gaveUp: m.stillWaiting ? `${HORIZON}초에 아직 기다림 ${n0(m.stillWaiting)}명` : '최대 재시도를 다 썼어요',
+        calls: `헛걸음 ${n0(m.wasted)}번`,
+        peakAfterUpPerSec: `처리량 ${n0(m.capacityPerSec)}/초`,
+        p50DoneSec: `마지막 성공 ${m.lastDoneSec == null ? '—' : m.lastDoneSec.toFixed(1)}초`,
+      },
+      charts: {
+        load: {
+          values: perSec,
+          dt: 1,
+          cap: v.capacity,
+          capLabel: `처리량 ${v.capacity}/초`,
+          capName: '처리량',
+          bands: v.downSec > 0 ? [{ from: 0, to: v.downSec, label: `서버 멈춤 ${v.downSec.toFixed(1)}초`, name: '서버 멈춤' }] : [],
+          extra: [{ label: '성공', mark: 'ok', values: okSec }, { label: '실패', mark: 'fail', values: failSec }],
+        },
+        dist: { cats },
+      },
+      events: r.events,
+      clients: v.clients,
+      capacity: v.capacity,
+      downSec: v.downSec,
+    };
+  }
+
+  let memo = null;
+  function statesAt(res, t, lowerBound) {
+    if (memo && memo.res === res && memo.t === t) return memo;
+    const st = new Uint8Array(res.clients);
+    const end = lowerBound(res.events, t + 1e-9);
+    for (let i = 0; i < end; i += 1) { const e = res.events[i]; st[e.id] = e.result === 'ok' ? 1 : e.result === 'fail' ? 2 : 3; }
+    const counts = [0, 0, 0, 0];
+    for (let id = 0; id < res.clients; id += 1) counts[st[id]] += 1;
+    memo = { res, t, st, counts, end };
+    return memo;
+  }
+  function lb(arr, v) {
+    let lo = 0;
+    let hi = arr.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].t < v) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+
+  function draw(g, res, t, h) {
+    const n = res.clients;
+    const areaW = h.w * 0.5;
+    const areaH = h.h - 36;
+    const ox = 14;
+    const oy = 14;
+    const cols = Math.max(1, Math.round(Math.sqrt((n * areaW) / areaH)));
+    const rows = Math.ceil(n / cols);
+    const cell = Math.min(areaW / cols, areaH / rows);
+    const sw = Math.min(70, h.w * 0.16);
+    const S = { x: h.w - sw - 14, y: 18, w: sw, h: h.h - 54 };
+    const pos = (id) => ({ x: ox + (id % cols) * cell + cell / 2, y: oy + Math.floor(id / cols) * cell + cell / 2 });
+    const { st, end } = statesAt(res, t, h.lowerBound);
+    const rDot = Math.max(1.2, Math.min(5, cell * 0.36));
+    for (let id = 0; id < n; id += 1) {
+      const p = pos(id);
+      const s = st[id];
+      if (s === 0) h.dot(p.x, p.y, rDot * 0.85, 'muted', { hollow: true });
+      else if (s === 1) h.dot(p.x, p.y, rDot, 'ok');
+      else if (s === 2) h.cross(p.x, p.y, rDot * 0.8, 'fail', { width: Math.max(1, rDot * 0.45) });
+      else h.dot(p.x, p.y, rDot * 0.8, 'giveup', { alpha: 0.55 });
+    }
+    const down = t < res.downSec;
+    h.box(S.x, S.y, S.w, S.h, 8, { fill: down ? 'band-alert' : 'surface', stroke: down ? 'fail' : 'border', width: 1.5 });
+    const ev = res.events;
+    const inSec = h.done ? 0 : lb(ev, t + 1e-9) - lb(ev, Math.floor(t));
+    const scale = Math.max(1, res.capacity * 2);
+    const fillFrac = Math.min(1, inSec / scale);
+    const capFrac = Math.min(1, res.capacity / scale);
+    const gx = S.x + 10;
+    const gw = S.w - 20;
+    const gy = S.y + 34;
+    const gh = S.h - 70;
+    h.box(gx, gy, gw, gh, 2, { fill: 'bg' });
+    if (fillFrac > 0) h.box(gx, gy + gh * (1 - fillFrac), gw, gh * fillFrac, 2, { fill: inSec > res.capacity ? 'fail' : 'series', alpha: 0.8 });
+    h.line(gx - 4, gy + gh * (1 - capFrac), gx + gw + 4, gy + gh * (1 - capFrac), { color: 'muted', dash: [2, 3] });
+    h.text('서버', S.x + S.w / 2, S.y + 16, { weight: 600, align: 'center' });
+    h.text(down ? '멈춤 503' : `처리량 ${res.capacity}`, S.x + S.w / 2, S.y + 29, { size: 11, align: 'center', color: down ? 'fail' : 'muted' });
+    h.text(h.done ? '끝' : `${inSec}/이번 초`, S.x + S.w / 2, S.y + S.h - 12, { size: 11, align: 'center', color: 'muted' });
+    h.text(`클라이언트 ${n0(n)}개`, ox, h.h - 10, { size: 11, color: 'muted' });
+    if (h.reduced || h.done) return;
+    const tx = S.x - 2;
+    const lane = (id) => S.y + 30 + ((id * 37) % Math.max(1, S.h - 60));
+    const lo = lb(ev, t - 1e-9);
+    const hi = lb(ev, t + FLIGHT);
+    for (let i = lo; i < hi && i < lo + 600; i += 1) {
+      const e = ev[i];
+      const k = h.ease(1 - (e.t - t) / FLIGHT);
+      const p = pos(e.id);
+      h.dot(p.x + (tx - p.x) * k, p.y + (lane(e.id) - p.y) * k, 2.2, 'series', { alpha: 0.75 });
+    }
+    const back = lb(ev, t - 0.3);
+    for (let i = back; i < end && i < back + 400; i += 1) {
+      const e = ev[i];
+      const age = (t - e.t) / 0.3;
+      const x = tx - 10 - age * 18;
+      if (e.result === 'ok') h.dot(x, lane(e.id), 3, 'ok', { alpha: 1 - age });
+      else h.cross(x, lane(e.id), 3, e.result === 'giveup' ? 'giveup' : 'fail', { width: 1.6, alpha: 1 - age });
+    }
+  }
+
+  function legend(res, t) {
+    const { counts } = statesAt(res, t, (arr, v) => lb(arr, v));
+    return [
+      { mark: 'ok', label: '성공', value: counts[1] },
+      { mark: 'fail', label: '실패 뒤 기다림', value: counts[2] },
+      { mark: 'giveup', label: '포기', value: counts[3] },
+      { mark: 'idle', label: '아직 안 보냄', value: counts[0] },
+    ];
+  }
+
+  function checks() {
+    const pol = { ...POLICIES, equal: { label: '반반 지터', params: { ...BASE_PARAMS, jitter: 'equal' } } };
+    const run = (sk, pk) => {
+      const s = SCENARIOS[sk];
+      return analyze({ clients: s.clients, spreadSec: s.spreadSec, downSec: s.downSec, capacity: s.capacityPerSec, ...pol[pk].params });
+    };
+    const r1 = (x) => (x == null ? null : Number(x.toFixed(1)));
+    const rows = [];
+    const table = [
+      ['outage', 'fixed', 80, 120, 1280, 200, 4.4, 6.4],
+      ['outage', 'exp', 100, 100, 1200, 200, 15.2, 63.4],
+      ['outage', 'jitter', 199, 1, 915, 75, 5.6, 21.9],
+      ['outage', 'equal', 200, 0, 882, 105, 6.5, 27.5],
+      ['normal', 'fixed', 40, 0, 40, 24, 0.9, 1.8],
+      ['normal', 'exp', 40, 0, 40, 24, 0.9, 1.8],
+      ['normal', 'jitter', 40, 0, 40, 24, 0.9, 1.8],
+      ['normal', 'equal', 40, 0, 40, 24, 0.9, 1.8],
+      ['burst', 'fixed', 140, 260, 2380, 400],
+      ['burst', 'exp', 140, 260, 2380, 400],
+      ['burst', 'jitter', 400, 0, 1683, 740],
+    ];
+    for (const [sk, pk, served, gaveUp, calls, peak, p50, last] of table) {
+      const m = run(sk, pk).metrics;
+      const tag = `${SCENARIOS[sk].label} · ${pol[pk].label}`;
+      rows.push({ name: `${tag} · 성공`, want: served, got: m.served });
+      rows.push({ name: `${tag} · 포기`, want: gaveUp, got: m.gaveUp });
+      rows.push({ name: `${tag} · 총 호출`, want: calls, got: m.calls });
+      rows.push({ name: `${tag} · 돌아온 뒤 최대 부하`, want: peak, got: m.peakAfterUpPerSec });
+      if (p50 !== undefined) {
+        rows.push({ name: `${tag} · 절반 성공(초)`, want: p50, got: r1(m.p50DoneSec) });
+        rows.push({ name: `${tag} · 마지막 성공(초)`, want: last, got: r1(m.lastDoneSec) });
+      }
+    }
+    const per = (pk) => run('outage', pk).charts.load.values.slice(0, 7);
+    rows.push({ name: '서버 3초 멈춤 · 고정 간격 · 0~6초 초당 부하', want: [200, 200, 200, 200, 180, 160, 140], got: per('fixed') });
+    rows.push({ name: '서버 3초 멈춤 · 지수 백오프 · 0~6초 초당 부하', want: [200, 200, 0, 200, 0, 0, 0], got: per('exp') });
+    rows.push({ name: '서버 3초 멈춤 · 전체 지터 · 0~6초 초당 부하', want: [384, 149, 120, 73, 53, 46, 24], got: per('jitter') });
+    rows.push({ name: '서버 3초 멈춤 · 전체 지터 · 첫 1초 부하', want: 384, got: run('outage', 'jitter').metrics.firstSecLoad });
+    return rows;
+  }
+
+  return { analyze, draw, legend, checks };
+})();
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+/* lab engine: knobs → MODEL.analyze(values) → metric cards, charts and the apparatus (MODEL.draw at time t). No autoplay. */
+(() => {
+  'use strict';
+  const S = DATA.stage;
+  const $ = (id) => document.getElementById(id);
+  if (!MODEL || typeof MODEL.analyze !== 'function') throw new Error('lab: model.js에 MODEL.analyze(values)가 없어요');
+  if (S.apparatus && typeof MODEL.draw !== 'function') throw new Error('lab: stage.apparatus가 있으면 MODEL.draw(g, result, t, h)가 있어야 해요');
+
+  const KNOBS = S.knobs;
+  const KN = new Map(KNOBS.map((k) => [k.id, k]));
+  const kindOf = (k) => k.kind || 'range';
+  const PRESETS = S.presets ? S.presets.items : [];
+  const SCNS = S.scenarios ? S.scenarios.items : [];
+  const METRICS = S.metrics;
+  const CHARTS = S.charts;
+  const APP = S.apparatus || null;
+  const CUSTOM = '직접 맞춘 값';
+  const near = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
+  const fmtN = (x, d) => (x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const autoDec = (x) => (Number.isInteger(x) ? 0 : 1);
+  const esc = Viz.esc;
+  const knobText = (k, v) => (kindOf(k) === 'choice' ? ((k.options.find((o) => o.value === v) || {}).label ?? String(v)) : `${k.prefix || ''}${fmtN(v, k.decimals ?? 0)}${k.unit || ''}`);
+
+  function applyPick(v, p) {
+    const out = { ...v };
+    if (!p) return out;
+    if (p.scenario) Object.assign(out, SCNS.find((x) => x.id === p.scenario).values);
+    if (p.preset) Object.assign(out, PRESETS.find((x) => x.id === p.preset).values);
+    if (p.values) Object.assign(out, p.values);
+    return out;
+  }
+  const baseValues = () => applyPick(Object.fromEntries(KNOBS.map((k) => [k.id, k.value])), S.start);
+  const matches = (it, v) => Object.entries(it.values).every(([k, x]) => near(v[k], x));
+  const analyze = (v) => {
+    const r = MODEL.analyze({ ...v });
+    if (!r || typeof r !== 'object' || !r.metrics || !r.charts) throw new Error('lab: MODEL.analyze()는 {metrics, charts, …}를 돌려줘야 해요');
+    r.__v = { ...v };
+    return r;
+  };
+
+  const state = {
+    v: baseValues(), cur: null, prev: null, anchor: null, editing: false,
+    T: 0, playing: false, speed: APP ? (APP.speed ?? (APP.speeds || [1])[(APP.speeds || [1]).length - 1]) : 1,
+    views: Object.fromEntries(CHARTS.filter((c) => c.views).map((c) => [c.id, c.views[c.views.length - 1].upTo])),
+  };
+  const info = (r, v) => {
+    const p = PRESETS.find((x) => matches(x, v));
+    const s = SCNS.find((x) => matches(x, v));
+    return { series: r.series ?? (p && p.series) ?? 1, label: (p && p.label) || r.label || CUSTOM, scn: s ? s.label : CUSTOM, preset: p, scenario: s };
+  };
+  const duration = () => (state.cur && Number(state.cur.duration)) || 0;
+
+  // ---------- controls ----------
+  function syncControls() {
+    for (const k of KNOBS) {
+      const v = state.v[k.id];
+      if (kindOf(k) === 'choice') {
+        for (const r of document.querySelectorAll(`input[name="lab-k-${k.id}"]`)) r.checked = String(v) === r.value;
+      } else {
+        const input = $(`lab-k-${k.id}`);
+        if (Number(input.value) !== v) input.value = v;
+        $(`lab-o-${k.id}`).textContent = knobText(k, v);
+      }
+    }
+    const p = PRESETS.find((x) => matches(x, state.v));
+    for (const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(!!p && b.dataset.preset === p.id));
+    const sel = $('lab-scenario');
+    if (sel) {
+      const s = SCNS.find((x) => matches(x, state.v));
+      sel.value = s ? s.id : '';
+      $('lab-scn-note').textContent = s && s.note ? s.note : '';
+    }
+  }
+  let editRaf = 0;
+  function onEdit() {
+    if (!state.editing) { state.editing = true; state.prev = state.anchor; }
+    syncControls();
+    if (!editRaf) editRaf = requestAnimationFrame(() => { editRaf = 0; recompute(); });
+  }
+  function commit() {
+    if (!state.editing) state.prev = state.anchor;
+    state.editing = false;
+    cancelAnimationFrame(editRaf);
+    editRaf = 0;
+    syncControls();
+    recompute();
+    state.anchor = state.cur;
+  }
+  function recompute() {
+    state.cur = analyze(state.v);
+    if (!state.playing) state.T = duration();
+    renderAll();
+  }
+  function bindControls() {
+    for (const k of KNOBS) {
+      if (kindOf(k) === 'choice') {
+        for (const r of document.querySelectorAll(`input[name="lab-k-${k.id}"]`)) {
+          r.addEventListener('change', () => { const o = k.options.find((x) => String(x.value) === r.value); state.v[k.id] = o.value; commit(); });
+        }
+      } else {
+        const input = $(`lab-k-${k.id}`);
+        input.addEventListener('input', () => { state.v[k.id] = Number(input.value); onEdit(); });
+        input.addEventListener('change', () => { state.v[k.id] = Number(input.value); commit(); });
+      }
+    }
+    for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { state.v = applyPick(state.v, { preset: b.dataset.preset }); commit(); });
+    const sel = $('lab-scenario');
+    if (sel) sel.addEventListener('change', () => { if (sel.value) { state.v = applyPick(state.v, { scenario: sel.value }); commit(); } });
+  }
+
+  // ---------- metric cards ----------
+  function renderMetrics() {
+    const c = state.cur.metrics;
+    const p = state.prev ? state.prev.metrics : null;
+    const notes = state.cur.notes || {};
+    for (const m of METRICS) {
+      const card = document.querySelector(`[data-metric="${m.key}"]`);
+      const d = m.decimals ?? 0;
+      const val = c[m.key];
+      card.querySelector('.lab-mnum').textContent = fmtN(val, d);
+      let prev = '손잡이를 바꾸면 방금 전과 비교해요.';
+      if (p) {
+        const pv = p[m.key];
+        if (fmtN(pv, d) === fmtN(val, d)) prev = '방금 전과 같아요.';
+        else if (pv == null || val == null) prev = `방금 전 <b>${esc(fmtN(pv, d))}</b>`;
+        else {
+          const diff = val - pv;
+          const up = diff > 0;
+          let word = '';
+          if (m.better) {
+            const good = (m.better === 'up') === up;
+            word = ` <span class="${good ? 'lab-good' : 'lab-bad'}">${good ? '나아짐' : '나빠짐'}</span>`;
+          }
+          prev = `방금 전 ${esc(fmtN(pv, d))} → <b>${up ? '▲' : '▼'}${esc(fmtN(Math.abs(diff), d))}</b>${word}`;
+        }
+      }
+      card.querySelector('.lab-mprev').innerHTML = prev;
+      card.querySelector('.lab-mnote').textContent = notes[m.key] || '';
+    }
+  }
+
+  // ---------- charts ----------
+  function niceStep(x) {
+    const p = Math.pow(10, Math.floor(Math.log10(x)));
+    for (const k of [1, 2, 5, 10]) if (k * p >= x) return k * p;
+    return 10 * p;
+  }
+  function niceMax(x) { const v = Math.max(x, 4); const st = niceStep(v / 4); return Math.ceil(v / st) * st; }
+  function yTicks(max) { const st = niceStep(max / 4); const out = []; for (let v = 0; v <= max + 1e-9; v += st) out.push(Math.round(v * 1000) / 1000); return out; }
+  const topBar = (x, y, w, h, r) => `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  const widths = {};
+
+  function grid(W, m, ymax, ys) {
+    let out = '';
+    for (const t of yTicks(ymax)) {
+      out += `<line x1="${m.l}" x2="${W - m.r}" y1="${ys(t)}" y2="${ys(t)}" style="stroke:var(--grid)"></line>`;
+      out += `<text x="${m.l - 6}" y="${ys(t) + 4}" text-anchor="end">${esc(fmtN(t, autoDec(t)))}</text>`;
+    }
+    return out;
+  }
+
+  function timeChart(c, box) {
+    const cur = state.cur.charts[c.id];
+    const prv = state.prev ? state.prev.charts[c.id] : null;
+    const meta = info(state.cur, state.v);
+    const W = Math.max(260, box.clientWidth);
+    const H = W < 500 ? 210 : 250;
+    const m = { l: 40, r: 10, t: 14, b: 30 };
+    const dt = cur.dt || 1;
+    const n = Math.min(cur.values.length, state.views[c.id] || cur.values.length);
+    const vals = cur.values.slice(0, n);
+    const pv = prv ? prv.values.slice(0, n) : [];
+    const ymax = niceMax(Math.max(cur.cap || 0, ...vals, ...pv) * 1.05);
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const bw = iw / n;
+    const xs = (i) => m.l + i * bw;
+    const xt = (t) => m.l + (t / dt) * bw;
+    const ys = (v) => m.t + ih - (v / ymax) * ih;
+    const dur = duration();
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(c.title)}">`;
+    for (const b of cur.bands || []) {
+      const x0 = Math.max(m.l, xt(b.from));
+      const x1 = Math.min(W - m.r, xt(b.to));
+      if (x1 <= x0) continue;
+      s += `<rect x="${x0}" y="${m.t}" width="${x1 - x0}" height="${ih}" style="fill:var(--band-alert)"></rect>`;
+      if (b.label) s += `<text x="${x0 + 4}" y="${m.t + 12}">${esc(b.label)}</text>`;
+    }
+    s += grid(W, m, ymax, ys);
+    const gap = bw > 6 ? 2 : bw > 3 ? 1 : 0;
+    for (let i = 0; i < n; i += 1) {
+      const v = vals[i];
+      if (!v) continue;
+      const x = xs(i) + gap / 2;
+      const w = Math.max(1, bw - gap);
+      const y = ys(v);
+      const h = m.t + ih - y;
+      const future = state.T < dur && i * dt >= state.T - 1e-9;
+      s += `<path d="${topBar(x, y, w, h, Math.min(4, w / 2, h))}" style="fill:var(--s${meta.series})" opacity="${future ? 0.18 : 1}"></path>`;
+    }
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" style="stroke:var(--muted)"></line>`;
+    if (cur.cap != null) {
+      const cy = ys(cur.cap);
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${cy}" y2="${cy}" style="stroke:var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"></line>`;
+      if (cur.capLabel) s += `<text x="${W - m.r}" y="${cy - 5}" text-anchor="end">${esc(cur.capLabel)}</text>`;
+    }
+    if (prv) {
+      let d = '';
+      for (let i = 0; i < n; i += 1) {
+        const y = ys(pv[i] || 0);
+        d += i === 0 ? `M${xs(0)},${y}` : `V${y}`;
+        d += `H${xs(i + 1)}`;
+      }
+      s += `<path d="${d}" fill="none" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" opacity=".85"></path>`;
+    }
+    let step = 1;
+    for (const k of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) { step = k; if ((k / dt) * bw >= 30) break; }
+    for (let t = 0; t <= n * dt + 1e-9; t += step) s += `<text x="${xt(t)}" y="${H - 12}" text-anchor="middle">${esc(fmtN(t, autoDec(t)))}</text>`;
+    if (c.xLabel) s += `<text x="${W - m.r}" y="${H - 1}" text-anchor="end">${esc(c.xLabel)}</text>`;
+    if (state.T < dur && state.T <= n * dt) s += `<line x1="${xt(state.T)}" x2="${xt(state.T)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--text)" stroke-width="1.5"></line>`;
+    s += `<line class="lab-cross" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--text)" stroke-width="1" opacity="0"></line>`;
+    s += `<rect class="lab-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"></rect></svg>`;
+    box.innerHTML = s;
+    const svg = box.querySelector('svg');
+    const cross = box.querySelector('.lab-cross');
+    const hit = box.querySelector('.lab-hit');
+    hit.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (W / r.width);
+      const i = Math.max(0, Math.min(n - 1, Math.floor((x - m.l) / bw)));
+      cross.setAttribute('x1', xs(i) + bw / 2);
+      cross.setAttribute('x2', xs(i) + bw / 2);
+      cross.setAttribute('opacity', '.5');
+      let html = `<b>${esc(fmtN(i * dt, autoDec(i * dt)))}–${esc(fmtN((i + 1) * dt, autoDec((i + 1) * dt)))}${esc(c.xLabel || '')}</b><br>${esc(meta.label)} ${esc(fmtN(cur.values[i], autoDec(cur.values[i] || 0)))}${esc(c.unit || '')}`;
+      for (const ex of cur.extra || []) html += `<br>${ex.mark ? `<span class="mk mk-${esc(ex.mark)}"></span> ` : ''}${esc(ex.label)} ${esc(fmtN(ex.values[i], autoDec(ex.values[i] || 0)))}`;
+      if (prv) html += `<br>방금 전 ${esc(fmtN(prv.values[i], autoDec(prv.values[i] || 0)))}`;
+      Viz.chartTip.show(html, e.clientX, e.clientY);
+    });
+    hit.addEventListener('pointerleave', () => { cross.setAttribute('opacity', '0'); Viz.chartTip.hide(); });
+
+    let lg = `<span><i class="sw" style="background:var(--s${meta.series})"></i>${esc(meta.label)}</span>`;
+    if (prv) {
+      const pm = info(state.prev, state.prev.__v);
+      lg += `<span><i class="lab-lg-line"></i>방금 전 · ${esc(pm.label)}${pm.scn !== meta.scn ? ` · ${esc(pm.scn)}` : ''}</span>`;
+    }
+    if (cur.cap != null) lg += `<span><i class="lab-lg-cap"></i>${esc(cur.capName || cur.capLabel || '한계')}</span>`;
+    for (const b of cur.bands || []) if (b.name || b.label) lg += `<span><i class="lab-lg-band"></i>${esc(b.name || b.label)}</span>`;
+    $(`lab-legend-${c.id}`).innerHTML = lg;
+
+    const tb = $(`lab-table-${c.id}`);
+    if (tb && c.table) {
+      const rows = Math.min(c.table.rows || 25, cur.values.length);
+      let t = `<table><thead><tr><th>${esc(c.xLabel || '')}</th><th>${esc(meta.label)}</th>${(cur.extra || []).map((ex) => `<th>${esc(ex.label)}</th>`).join('')}${prv ? '<th>방금 전</th>' : ''}</tr></thead><tbody>`;
+      for (let i = 0; i < rows; i += 1) {
+        t += `<tr><td>${esc(fmtN(i * dt, autoDec(i * dt)))}–${esc(fmtN((i + 1) * dt, autoDec((i + 1) * dt)))}</td><td>${esc(fmtN(cur.values[i], autoDec(cur.values[i] || 0)))}</td>`;
+        t += (cur.extra || []).map((ex) => `<td>${esc(fmtN(ex.values[i], autoDec(ex.values[i] || 0)))}</td>`).join('');
+        t += prv ? `<td>${esc(fmtN(prv.values[i], autoDec(prv.values[i] || 0)))}</td>` : '';
+        t += '</tr>';
+      }
+      tb.innerHTML = `${t}</tbody></table>`;
+    }
+  }
+
+  function barsChart(c, box) {
+    const cur = state.cur.charts[c.id];
+    const prv = state.prev ? state.prev.charts[c.id] : null;
+    const meta = info(state.cur, state.v);
+    const W = Math.max(260, box.clientWidth);
+    const H = W < 500 ? 200 : 220;
+    const m = { l: 40, r: 10, t: 18, b: 34 };
+    const cats = cur.cats;
+    const pvOf = (k) => (prv ? (prv.cats.find((x) => x.label === k.label) || {}).value : undefined);
+    const ymax = niceMax(Math.max(1, ...cats.map((k) => Math.max(k.value || 0, pvOf(k) || 0))) * 1.12);
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const bw = iw / cats.length;
+    const ys = (v) => m.t + ih - (v / ymax) * ih;
+    const small = bw < 44;
+    const hid = `lab-hatch-${c.id}`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(c.title)}">`;
+    s += `<defs><pattern id="${hid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--giveup)" opacity=".35"></rect><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--giveup)" stroke-width="3"></line></pattern></defs>`;
+    s += grid(W, m, ymax, ys);
+    cats.forEach((k, i) => {
+      const x0 = m.l + i * bw;
+      const pad = Math.max(3, bw * 0.18);
+      const x = x0 + pad;
+      const w = bw - pad * 2;
+      const fill = k.kind === 'giveup' ? `url(#${hid})` : k.kind === 'muted' ? 'var(--border)' : `var(--s${meta.series})`;
+      const v = k.value || 0;
+      if (v > 0) {
+        const y = ys(v);
+        s += `<path d="${topBar(x, y, w, m.t + ih - y, Math.min(4, w / 2, m.t + ih - y))}" style="fill:${fill}"></path>`;
+        s += `<text class="lab-vlabel" x="${x0 + bw / 2}" y="${y - 5}" text-anchor="middle">${esc(fmtN(v, autoDec(v)))}</text>`;
+      }
+      const pv = pvOf(k);
+      if (pv != null && pv > 0) s += `<line x1="${x - 2}" x2="${x + w + 2}" y1="${ys(pv)}" y2="${ys(pv)}" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="4 3"></line>`;
+      const lab = small && k.short ? k.short : k.label;
+      s += `<text x="${x0 + bw / 2}" y="${H - 18}" text-anchor="middle"${small ? ' style="font-size:10px"' : ''}>${esc(lab)}</text>`;
+      s += `<rect class="lab-dhit" data-i="${i}" x="${x0}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"></rect>`;
+    });
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" style="stroke:var(--muted)"></line>`;
+    if (c.xLabel) s += `<text x="${m.l}" y="${H - 2}">${esc(c.xLabel)}</text>`;
+    s += '</svg>';
+    box.innerHTML = s;
+    for (const r of box.querySelectorAll('.lab-dhit')) {
+      r.addEventListener('pointermove', (e) => {
+        const k = cats[Number(r.dataset.i)];
+        const pv = pvOf(k);
+        Viz.chartTip.show(`${esc(k.tip || k.label)}<br><b>${esc(fmtN(k.value, autoDec(k.value || 0)))}${esc(c.unit || '')}</b>${pv != null ? ` · 방금 전 ${esc(fmtN(pv, autoDec(pv)))}${esc(c.unit || '')}` : ''}`, e.clientX, e.clientY);
+      });
+      r.addEventListener('pointerleave', () => Viz.chartTip.hide());
+    }
+    let lg = `<span><i class="sw" style="background:var(--s${meta.series})"></i>${esc(meta.label)}</span>`;
+    for (const k of cats) if (k.kind === 'giveup') lg += `<span><i class="sw lab-lg-hatch"></i>${esc(k.label)}</span>`;
+    if (prv) lg += '<span><i class="lab-lg-line"></i>방금 전</span>';
+    $(`lab-legend-${c.id}`).innerHTML = lg;
+  }
+
+  function renderCharts(onlyTime) {
+    for (const c of CHARTS) {
+      if (onlyTime && c.kind !== 'time') continue;
+      const box = $(`lab-chart-${c.id}`);
+      if (!state.cur.charts[c.id]) throw new Error(`lab: MODEL.analyze()의 charts에 "${c.id}"가 없어요`);
+      if (c.kind === 'time') timeChart(c, box);
+      else barsChart(c, box);
+      widths[c.id] = box.clientWidth;
+    }
+  }
+
+  // ---------- apparatus ----------
+  const canvas = $('lab-canvas');
+  const g = canvas ? canvas.getContext('2d') : null;
+  const COLOR_NAMES = ['bg', 'surface', 'sunk', 'text', 'muted', 'border', 'accent', 'ok', 'fail', 'giveup', 'band-alert', 's1', 's2', 's3', 's4', 's5', 's6'];
+  const colors = {};
+  let fontFamily = 'sans-serif';
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of COLOR_NAMES) colors[k] = cs.getPropertyValue(`--${k}`).trim();
+    fontFamily = getComputedStyle(document.body).fontFamily;
+  }
+  function helpers(w, h, t) {
+    const meta = info(state.cur, state.v);
+    const color = (name) => {
+      const k = String(name).replace(/^--/, '');
+      if (k === 'series') return colors[`s${meta.series}`];
+      return colors[k] || k;
+    };
+    const font = (size = 12, weight = 400) => { g.font = `${weight} ${size}px ${fontFamily}`; };
+    const dur = duration();
+    return {
+      w, h, t, duration: dur, done: t >= dur, reduced: Viz.reduced(), series: meta.series, color, font,
+      text(str, x, y, o = {}) {
+        font(o.size || 12, o.weight || 400);
+        g.fillStyle = color(o.color || 'text');
+        g.textAlign = o.align || 'left';
+        g.textBaseline = o.baseline || 'alphabetic';
+        g.fillText(String(str), x, y);
+      },
+      dot(x, y, r, c, o = {}) {
+        g.globalAlpha = o.alpha ?? 1;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        if (o.hollow) { g.strokeStyle = color(c); g.lineWidth = o.width || 1; g.stroke(); } else { g.fillStyle = color(c); g.fill(); }
+        g.globalAlpha = 1;
+      },
+      cross(x, y, r, c, o = {}) {
+        g.globalAlpha = o.alpha ?? 1;
+        g.strokeStyle = color(c);
+        g.lineWidth = o.width || Math.max(1, r * 0.5);
+        g.beginPath();
+        g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);
+        g.stroke();
+        g.globalAlpha = 1;
+      },
+      box(x, y, bw, bh, r = 6, o = {}) {
+        g.beginPath();
+        g.moveTo(x + r, y); g.arcTo(x + bw, y, x + bw, y + bh, r); g.arcTo(x + bw, y + bh, x, y + bh, r); g.arcTo(x, y + bh, x, y, r); g.arcTo(x, y, x + bw, y, r);
+        g.closePath();
+        g.globalAlpha = o.alpha ?? 1;
+        if (o.fill) { g.fillStyle = color(o.fill); g.fill(); }
+        if (o.stroke) { g.strokeStyle = color(o.stroke); g.lineWidth = o.width || 1; g.stroke(); }
+        g.globalAlpha = 1;
+      },
+      line(x1, y1, x2, y2, o = {}) {
+        g.strokeStyle = color(o.color || 'muted');
+        g.lineWidth = o.width || 1;
+        g.setLineDash(o.dash || []);
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+        g.setLineDash([]);
+      },
+      ease(p) { const x = Math.max(0, Math.min(1, p)); return 1 - Math.pow(1 - x, 3); },
+      lowerBound(arr, v, key = 't') {
+        let lo = 0;
+        let hi = arr.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid][key] < v) lo = mid + 1; else hi = mid; }
+        return lo;
+      },
+    };
+  }
+  function drawApparatus() {
+    if (!APP || !g) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.save();
+    MODEL.draw(g, state.cur, state.T, helpers(w, h, state.T));
+    g.restore();
+    const items = typeof MODEL.legend === 'function' ? MODEL.legend(state.cur, state.T) || [] : [];
+    $('lab-app-legend').innerHTML = items.map((it) => {
+      const mk = it.mark === 'idle' ? 'mk lab-mk-idle' : it.mark === 'series' ? 'sw' : it.mark ? `mk mk-${esc(it.mark)}` : '';
+      const st = it.mark === 'series' ? ` style="background:var(--s${info(state.cur, state.v).series})"` : '';
+      return `<span>${mk ? `<i class="${mk}"${st} aria-hidden="true"></i>` : ''}${esc(it.label)}${it.value != null ? ` <b>${esc(fmtN(it.value, autoDec(it.value)))}</b>` : ''}</span>`;
+    }).join('');
+  }
+  function syncTime() {
+    if (!APP) return;
+    const dur = duration();
+    const tm = $('lab-time');
+    tm.max = String(dur);
+    tm.value = String(state.T);
+    $('lab-time-out').textContent = `${fmtN(state.T, 1)}${APP.unit}`;
+    const play = $('lab-play');
+    play.textContent = state.playing ? '❚❚ 멈춤' : state.T >= dur ? '▶ 실행' : '▶ 이어서';
+    play.setAttribute('aria-pressed', String(state.playing));
+    const meta = info(state.cur, state.v);
+    $('lab-app-sub').textContent = SCNS.length ? `${meta.label} · ${meta.scn}` : meta.label;
+  }
+  function setT(t) {
+    state.T = Math.max(0, Math.min(duration(), t));
+    drawApparatus();
+    renderCharts(true);
+    syncTime();
+  }
+  let lastTs = 0;
+  let playRaf = 0;
+  function play() {
+    const dur = duration();
+    if (!dur) return;
+    if (Viz.reduced()) { state.playing = false; setT(dur); return; }
+    if (state.T >= dur) state.T = 0;
+    state.playing = true;
+    lastTs = 0;
+    cancelAnimationFrame(playRaf);
+    const tick = (ts) => {
+      if (!state.playing) return;
+      if (lastTs) state.T = Math.min(dur, state.T + ((ts - lastTs) / 1000) * state.speed);
+      lastTs = ts;
+      if (state.T >= dur) state.playing = false;
+      drawApparatus();
+      renderCharts(true);
+      syncTime();
+      if (state.playing) playRaf = requestAnimationFrame(tick);
+    };
+    playRaf = requestAnimationFrame(tick);
+    syncTime();
+  }
+  function pause() { state.playing = false; cancelAnimationFrame(playRaf); syncTime(); drawApparatus(); }
+  function toggle() { if (state.playing) pause(); else play(); }
+  function bindTransport() {
+    if (!APP) return;
+    const keyStep = APP.keyStep ?? 1;
+    $('lab-play').addEventListener('click', toggle);
+    $('lab-restart').addEventListener('click', () => { pause(); setT(0); });
+    $('lab-time').addEventListener('input', () => { pause(); setT(Number($('lab-time').value)); });
+    for (const r of document.querySelectorAll('input[name="lab-speed"]')) r.addEventListener('change', () => { state.speed = Number(r.value); });
+    const sec = canvas.closest('section');
+    sec.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
+      if (e.key === ' ' || e.code === 'Space') {
+        if (t.tagName === 'BUTTON') return;
+        e.preventDefault();
+        toggle();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        pause();
+        setT(Math.round(state.T / keyStep) * keyStep + (e.key === 'ArrowRight' ? keyStep : -keyStep));
+      }
+    });
+  }
+
+  function renderAll() {
+    renderMetrics();
+    renderCharts(false);
+    drawApparatus();
+    syncTime();
+  }
+
+  // ---------- tasks ----------
+  const PH_RE = /^\{(from\.)?([A-Za-z_][\w]*)(?::(\d))?\}$/;
+  const missing = [];
+  function taskStates(t) {
+    const base = baseValues();
+    const from = t.from ? applyPick(base, t.from) : null;
+    return { from, set: applyPick(from || base, t.set) };
+  }
+  function fillAnswers() {
+    S.tasks.items.forEach((t, i) => {
+      const st = taskStates(t);
+      const rs = { from: st.from ? analyze(st.from) : null, set: analyze(st.set) };
+      for (const el of document.querySelectorAll(`[data-task="${i}"] .lab-v`)) {
+        const m = PH_RE.exec(el.dataset.ph || '');
+        const r = m && (m[1] ? rs.from : rs.set);
+        const v = r && r.metrics ? r.metrics[m[2]] : undefined;
+        if (v === undefined) { missing.push(`과제 ${i + 1} ${el.dataset.ph}`); el.textContent = '?'; continue; }
+        const def = METRICS.find((x) => x.key === m[2]);
+        const d = m[3] != null ? Number(m[3]) : def && def.decimals != null ? def.decimals : autoDec(v);
+        el.textContent = fmtN(v, d);
+      }
+    });
+  }
+  function bindTasks() {
+    for (const b of document.querySelectorAll('[data-task-set]')) {
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.taskSet);
+        const st = taskStates(S.tasks.items[i]);
+        pause();
+        if (st.from) { state.v = st.from; commit(); }
+        state.v = st.set;
+        commit();
+        for (const msg of document.querySelectorAll('.lab-tmsg')) msg.textContent = '';
+        b.parentElement.querySelector('.lab-tmsg').textContent = '맞췄어요. 위 지표와 그래프를 봐요.';
+        const target = document.querySelector('.lab-results');
+        if (target) target.scrollIntoView({ behavior: Viz.reduced() ? 'auto' : 'smooth', block: 'start' });
+      });
+    }
+  }
+
+  // ---------- boot ----------
+  const mc = $('lab-metrics');
+  mc.style.setProperty('--lab-mcols', String(METRICS.length));
+  if (METRICS.length % 2) mc.classList.add('lab-odd');
+  for (const c of CHARTS) {
+    for (const r of document.querySelectorAll(`input[name="lab-view-${c.id}"]`)) r.addEventListener('change', () => { state.views[c.id] = Number(r.value); timeChart(c, $(`lab-chart-${c.id}`)); });
+  }
+  readColors();
+  syncControls();
+  state.cur = analyze(state.v);
+  state.anchor = state.cur;
+  state.T = duration();
+  bindControls();
+  bindTransport();
+  bindTasks();
+  fillAnswers();
+  renderAll();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); drawApparatus(); });
+  new MutationObserver(() => { readColors(); drawApparatus(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  let rsRaf = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(rsRaf);
+    rsRaf = requestAnimationFrame(() => {
+      if (CHARTS.some((c) => widths[c.id] !== $(`lab-chart-${c.id}`).clientWidth)) renderCharts(false);
+      drawApparatus();
+    });
+  });
+  ro.observe($('lab-metrics').parentElement);
+  if (canvas) ro.observe(canvas);
+
+  Viz.addChecks(() => {
+    const r = analyze(state.v);
+    const shown = METRICS.map((m) => document.querySelector(`[data-metric="${m.key}"] .lab-mnum`).textContent);
+    const want = METRICS.map((m) => fmtN(r.metrics[m.key], m.decimals ?? 0));
+    return [
+      { name: '과제 답의 계산값이 다 있어요', want: [], got: missing },
+      { name: '지표 카드가 지금 손잡이 값의 모형 결과와 같아요', want, got: shown },
+    ];
+  });
+  window.__lab = { state, analyze, commit, setT, play, pause, applyPick };
+})();
+</script>
+</body>
+</html>

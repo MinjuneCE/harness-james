@@ -1,0 +1,89 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "oauth-authorization-code",
+  "title": "OAuth 2.0 인가 코드 흐름",
+  "format": "replay",
+  "reason": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "로그인 단추를 눌러요"
+    },
+    {
+      "id": "scene-2",
+      "title": "앱이 state와 확인 값을 만들어요"
+    },
+    {
+      "id": "scene-3",
+      "title": "앱이 브라우저를 인가 서버로 보내요"
+    },
+    {
+      "id": "scene-4",
+      "title": "브라우저가 인가 요청을 전해요"
+    },
+    {
+      "id": "scene-5",
+      "title": "사용자가 로그인하고 동의해요"
+    },
+    {
+      "id": "scene-6",
+      "title": "인가 서버가 코드를 붙여 돌려보내요"
+    },
+    {
+      "id": "scene-7",
+      "title": "앱이 코드와 state를 받아요"
+    },
+    {
+      "id": "scene-8",
+      "title": "앱이 state를 맞대 봐요"
+    },
+    {
+      "id": "scene-9",
+      "title": "앱이 뒤쪽 통로로 토큰을 달라고 해요"
+    },
+    {
+      "id": "scene-10",
+      "title": "인가 서버가 코드와 확인 값을 봐요"
+    },
+    {
+      "id": "scene-11",
+      "title": "인가 서버가 토큰을 줘요"
+    },
+    {
+      "id": "scene-12",
+      "title": "앱이 토큰으로 사용자 정보를 받아요"
+    },
+    {
+      "id": "scene-13",
+      "title": "남이 만든 주소로 돌아와요",
+      "branch": "state가 다르면?"
+    },
+    {
+      "id": "scene-14",
+      "title": "앱이 state를 맞대 봐요",
+      "branch": "state가 다르면?"
+    },
+    {
+      "id": "scene-15",
+      "title": "앱이 멈춰요",
+      "branch": "state가 다르면?"
+    },
+    {
+      "id": "scene-16",
+      "title": "같은 코드로 다시 토큰을 달라고 해요",
+      "branch": "코드를 다시 쓰면?"
+    },
+    {
+      "id": "scene-17",
+      "title": "인가 서버가 쓴 횟수를 봐요",
+      "branch": "코드를 다시 쓰면?"
+    },
+    {
+      "id": "scene-18",
+      "title": "인가 서버가 오류를 돌려줘요",
+      "branch": "코드를 다시 쓰면?"
+    }
+  ]
+}

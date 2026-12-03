@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>지수 백오프와 지터</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* viz:common-css:start */
+/* layout: one centered column (max 1100px): band → head → stage (template) → recap → foot */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd7; --accent: #2a63c9;
+  --ok: #1f7a44; --fail: #c23a3a; --giveup: #6e6e6e; --band-alert: rgba(194,58,58,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2; --s5: #ee7fac; --s6: #f2a600;
+  --sunk: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --grid: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --ease: cubic-bezier(.2,.7,.3,1); --dur: 320ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+    --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1d1d21; --text: #ececf0; --muted: #a1a1aa; --border: #33333a; --accent: #7aa2ff;
+  --ok: #4cc27a; --fail: #ff6b6b; --giveup: #8b8b94; --band-alert: rgba(255,107,107,.12);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef; --s5: #e24d8b; --s6: #d28e05;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+.wrap { max-width: 1100px; margin-inline: auto; display: grid; gap: 28px; min-width: 0; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.num, table, .tab, output { font-variant-numeric: tabular-nums; }
+code, .code { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* top band */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 14px 0; color: var(--muted); font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; }
+.badge b { color: var(--accent); font-weight: 700; }
+.reason { min-width: 0; }
+
+/* head */
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; max-width: 62ch; }
+.learn { display: grid; gap: 6px; }
+.learn h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.learn ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* generic panel + controls */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-title h2, .panel-title h3 { font-size: 15px; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin: 0; background: var(--sunk); min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; display: inline-flex; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.keys { font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+[id^="scene-"] { scroll-margin-top: 16px; }
+
+/* recap */
+.summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary .panel h2 { font-size: 15px; margin-bottom: 8px; }
+.summary ul, .summary ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.myth { display: grid; gap: 10px; }
+.myth p { font-size: 14px; }
+.myth .no { color: var(--muted); }
+.myth .fix { font-weight: 600; }
+
+/* foot band */
+.foot { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 16px; display: grid; gap: 14px; font-size: 14px; }
+.foot h2 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .02em; margin-bottom: 4px; }
+.foot ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.foot ul.terms { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding-left: 0; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copy-fallback { width: min(100%, 360px); font-family: var(--mono); font-size: 13px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); }
+.copy-msg { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* glossary terms + tooltip */
+.term { border-bottom: 1.5px dotted var(--muted); cursor: help; }
+.term:focus-visible { outline-offset: 1px; }
+.tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s var(--ease); }
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip b { display: block; }
+.tip code { background: transparent; border-color: currentColor; }
+
+/* chart tooltip */
+.ctip { position: fixed; z-index: 21; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; max-width: min(320px, calc(100vw - 16px)); }
+
+/* shared legend + result marks (drawn shapes, never colored glyph text) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mk { display: inline-block; position: relative; width: 10px; height: 10px; vertical-align: -1px; flex: none; }
+.mk-ok { border-radius: 50%; background: var(--ok); }
+.mk-giveup { border-radius: 2px; background: var(--giveup); }
+.mk-fail::before, .mk-fail::after { content: ""; position: absolute; left: -1px; right: -1px; top: 4px; height: 2px; border-radius: 1px; background: var(--fail); transform: rotate(45deg); }
+.mk-fail::after { transform: rotate(-45deg); }
+.mk-lg { width: 14px; height: 14px; }
+.mk-lg.mk-fail::before, .mk-lg.mk-fail::after { top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+/* viz:common-css:end */
+/* ③ replay: play panel (cast + message wire + box + caption + time axis + controls) | side (calc, state table, script) */
+.rp-board { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .rp-board { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.rp-side { display: grid; gap: 16px; min-width: 0; }
+.rp-main { display: grid; gap: 14px; }
+.branch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.branch-row .lbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.rp-cast { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
+.actor { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 10px 4px; border-radius: var(--r); border: 1px solid var(--border); background: var(--sunk); cursor: pointer; text-align: center; min-width: 0; }
+.actor:hover { border-color: var(--muted); }
+.actor[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.actor svg { width: 30px; height: 30px; }
+.actor svg .body { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; }
+.actor svg .led { fill: var(--muted); }
+.actor-name { font-weight: 700; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.actor-role { font-size: 12px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+.actor-state { margin-top: 4px; font-size: 12px; line-height: 1.35; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); max-width: 100%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actor-more { font-size: 11px; color: var(--accent); }
+@media (max-width: 480px) { .actor-name { font-size: 13px; } .actor { padding: 8px 2px; } }
+
+.rp-wire { position: relative; min-width: 0; }
+.rp-wire svg { display: block; width: 100%; overflow: hidden; }
+.rp-wire text { font-family: var(--font); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-wire .lbl-now { fill: var(--text); font-weight: 600; }
+.rp-wire .pill-t { fill: var(--text); font-size: 12px; font-weight: 700; }
+
+.inside { padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--accent); background: var(--surface); display: grid; gap: 6px; font-size: 14px; }
+.inside h3 { font-size: 14px; }
+.inside dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.inside dt { color: var(--muted); }
+.inside dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.meter { display: grid; gap: 6px; min-height: 64px; padding: 10px 12px; border-radius: var(--r); background: var(--sunk); border: 1px solid var(--border); align-content: center; }
+.meter-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; }
+.meter-top b { font-variant-numeric: tabular-nums; }
+.meter-track { position: relative; height: 14px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+.meter-band { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px 0 0 3px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pol) 30%, transparent) 0 4px, transparent 4px 8px); }
+.meter-fill { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 0 4px 4px 0; background: var(--pol); }
+.meter-mark { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--text); }
+.meter-pick { position: absolute; top: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.meter-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter-note { font-size: 14px; overflow-wrap: anywhere; }
+.meter-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+.meter-key i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.meter-key .k-band { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pol) 40%, transparent) 0 3px, transparent 3px 6px); border: 1px solid var(--border); }
+.meter-key .k-fill { background: var(--pol); }
+.meter-key .k-pick { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.meter-key .k-mark { width: 0; height: 12px; border-left: 2px dashed var(--text); border-radius: 0; }
+
+.caption { font-size: 15px; min-height: 3.2em; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface); }
+.caption strong { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+.axis { position: relative; min-width: 0; }
+.axis svg { display: block; width: 100%; height: 104px; overflow: hidden; }
+.axis text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.axis .num-lbl { fill: var(--text); font-weight: 600; }
+.axis-note { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.axis-note span { display: inline-flex; align-items: center; gap: 4px; }
+.axis-note .k-adv { display: inline-block; width: 14px; height: 6px; border-radius: 3px; background: var(--pol); }
+.axis-note .k-now { display: inline-block; width: 2px; height: 12px; background: var(--accent); }
+.axis-note .k-base { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed var(--muted); }
+.outcome { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--border); font-weight: 600; }
+
+.formula { font-family: var(--mono); font-size: 14px; line-height: 1.7; padding: 10px 12px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.formula code { background: none; border: 0; padding: 0; font-size: inherit; }
+.formula .tk { border-radius: 4px; padding: 1px 0; transition: background-color .3s var(--ease), color .3s var(--ease); }
+.formula .tk.is-hot { background: var(--glow); color: var(--text); box-shadow: 0 0 0 2px var(--glow); }
+.formula .tk.is-off { text-decoration: line-through; color: var(--muted); }
+.calc-lines { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.calc-lines:empty { display: none; }
+.calc-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 3px 8px; border-radius: 6px; transition: opacity .3s var(--ease); }
+.calc-lines li code { font-size: 13px; overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.calc-lines li span { font-size: 12px; color: var(--muted); }
+.calc-lines li.is-wait { opacity: 0; }
+.calc-lines li.is-hot { background: var(--glow); }
+.calc-lines.is-past li { opacity: .6; }
+.calc-lines li.is-total { border-top: 1px dashed var(--border); border-radius: 0; margin-top: 2px; padding-top: 6px; }
+.calc-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+.tablewrap { overflow-x: auto; }
+table.status { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.status th { text-align: right; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+table.status th:first-child, table.status td:first-child { text-align: left; }
+table.status td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--grid); }
+table.status td.is-new { animation: rp-glow .6s ease-out; }
+table.status .empty td { text-align: left; color: var(--muted); }
+@keyframes rp-glow { from { background: var(--glow); box-shadow: inset 0 0 0 2px var(--accent); } to { background: transparent; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { table.status td.is-new { animation: none; background: var(--glow); } }
+.script-panel .rp-list li p { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="replay"><b>형식 ③</b> 단계 재생형</span>
+<span class="reason" id="viz-reason" data-kind="auto">과정을 다루는 개념이라 단계 재생형으로 보여 줘요.</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">지수 백오프와 지터</h1>
+<p class="lead" id="viz-definition">실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고(<span class="term" data-term="backoff" tabindex="0">지수 백오프</span>) 조금씩 흩뜨리는(<span class="term" data-term="jitter" tabindex="0">지터</span>) 방법이에요.</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn"><li>실패할 때마다 다음 대기를 어떻게 계산하는지</li><li><span class="term" data-term="jitter" tabindex="0">지터</span>가 대기 시간을 어떻게 흩뜨리는지</li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span>(기다릴 시간을 알려 주는 응답 머리글)와 최대 재시도가 언제 끼어드는지</li></ol>
+</div>
+</section>
+<main id="viz-stage" class="stage">
+<div class="rp-board">
+<section class="panel rp-main" aria-labelledby="rp-stage-h">
+<div class="panel-title"><h2 id="rp-stage-h">다시 보기: 취소 요청 하나</h2><div class="branch-row"><span class="lbl" id="rp-branch-lbl">갈림길</span>
+<fieldset class="seg" id="rp-branch" aria-labelledby="rp-branch-lbl"><legend>갈림길</legend>
+<label><input type="radio" name="rp-branch" value="main" checked><span>기본</span></label><label><input type="radio" name="rp-branch" value="nojitter"><span>지터 끄기</span></label><label><input type="radio" name="rp-branch" value="fail"><span>끝까지 실패하면?</span></label>
+</fieldset></div></div>
+<div class="rp-cast" style="--cols:2">
+<button type="button" class="actor" id="rp-actor-0" data-actor="sender" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="body" x="5" y="4" width="22" height="10" rx="2"/><rect class="body" x="5" y="18" width="22" height="10" rx="2"/><circle class="led" cx="10" cy="9" r="1.6"/><circle class="led" cx="10" cy="23" r="1.6"/></svg>
+<span class="actor-name">우리 서버</span><span class="actor-role">보내는 쪽</span>
+<span class="actor-state" data-state="sender">n = 0</span><span class="actor-more">속 보기</span></button>
+<button type="button" class="actor" id="rp-actor-1" data-actor="recv" aria-expanded="false" aria-controls="rp-inside">
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="body" x="4" y="6" width="24" height="20" rx="3"/><path class="body" d="M4 12h24" fill="none"/><circle class="led" cx="8" cy="9" r="1.2"/></svg>
+<span class="actor-name">예약 API</span><span class="actor-role">받는 쪽</span>
+<span class="actor-state" data-state="recv">상태 모름</span><span class="actor-more">속 보기</span></button>
+</div>
+<div class="inside" id="rp-inside" hidden></div>
+<div class="rp-wire" id="rp-wire" aria-hidden="true"></div>
+<div class="meter" id="rp-box" hidden></div>
+<p class="caption" id="rp-caption" aria-live="polite"><strong>장면 1 · 요청 1 → 503</strong>t = 0.00초. 우리 서버가 예약 서비스의 API(요청 창구)에 취소 요청을 보내요. 예약 API가 멈춰 있어서 <span class="term" data-term="s503" tabindex="0">503</span>을 돌려줘요.</p>
+<div class="axis" id="rp-axis" hidden></div>
+<div class="outcome" id="rp-outcome" hidden></div>
+<div id="rp-controls"></div>
+<p class="keys">키보드: <kbd>Space</kbd> 재생·멈춤 · <kbd>←</kbd> <kbd>→</kbd> 한 칸 · 시간 막대는 끌어서 옮겨요</p>
+</section>
+<div class="rp-side">
+<section class="panel" aria-labelledby="rp-calc-h">
+<div class="panel-title"><h2 id="rp-calc-h">대기 계산</h2><span class="hint"><code>base</code> 1초 · <code>cap</code> 32초 · 최대 재시도 6번</span></div>
+<div class="formula"><code id="rp-formula"><span class="tk" data-part="">wait = </span><span class="tk" data-part="ra">max(Retry-After, </span><span class="tk" data-part="rand">random(0, </span><span class="tk" data-part="min">min(cap, </span><span class="tk" data-part="exp">base × 2ⁿ</span><span class="tk" data-part="min">)</span><span class="tk" data-part="rand">)</span><span class="tk" data-part="ra">)</span></code></div>
+<ol class="calc-lines" id="rp-calc-lines"></ol>
+<p class="calc-hint" id="rp-calc-hint">첫 실패를 받으면 여기서 다음 대기를 계산해요.</p>
+</section>
+<section class="panel" aria-labelledby="rp-table-h">
+<div class="panel-title"><h2 id="rp-table-h">상태표</h2><span class="hint">바뀐 칸이 빛나요</span></div>
+<div class="tablewrap"><table class="status" id="rp-table"><thead><tr><th scope="col">시도</th><th scope="col">받은 응답</th><th scope="col">다음 대기</th><th scope="col">누적 시간</th><th scope="col">남은 재시도</th></tr></thead>
+<tbody><tr class="empty"><td colspan="5">아직 받은 응답이 없어요. 재생 단추나 → 키를 눌러요.</td></tr></tbody></table></div>
+</section>
+<section class="panel script-panel" aria-labelledby="rp-script-h">
+<div class="panel-title"><h2 id="rp-script-h">대본</h2><span class="hint">누르면 그 장면으로 가요</span></div>
+<ol class="scenes rp-list" id="rp-scenes"><li id="scene-1" data-scene="0"><button type="button" class="rp-scene"><span class="rp-num">1</span><span class="rp-label">요청 1 → 503</span></button><p>t = 0.00초. 우리 서버가 예약 서비스의 API(요청 창구)에 취소 요청을 보내요. 예약 API가 멈춰 있어서 <span class="term" data-term="s503" tabindex="0">503</span>을 돌려줘요.</p></li><li id="scene-2" data-scene="1"><button type="button" class="rp-scene"><span class="rp-num">2</span><span class="rp-label">대기 계산 → 0.44초</span></button><p>첫 실패라서 n = 0이에요. 상한은 1초예요. 0~1초 사이에서 0.44초를 뽑아요.</p></li><li id="scene-3" data-scene="2"><button type="button" class="rp-scene"><span class="rp-num">3</span><span class="rp-label">요청 2 → 503</span></button><p>t = 0.44초. 아직 멈춰 있어서 또 503이 와요.</p></li><li id="scene-4" data-scene="3"><button type="button" class="rp-scene"><span class="rp-num">4</span><span class="rp-label">대기 계산 → 1.96초</span></button><p>n = 1이라 상한이 2초로 커져요. 0~2초에서 1.96초를 뽑아요.</p></li><li id="scene-5" data-scene="4"><button type="button" class="rp-scene"><span class="rp-num">5</span><span class="rp-label">요청 3 → 429 + Retry-After: 2</span></button><p>t = 2.40초. 예약 API가 돌아왔지만 바빠요. <span class="term" data-term="s429" tabindex="0">429</span>와 함께 <span class="term" data-term="retry-after" tabindex="0">Retry-After</span>: 2를 보내요.</p></li><li id="scene-6" data-scene="5"><button type="button" class="rp-scene"><span class="rp-num">6</span><span class="rp-label">대기 계산 → 2초</span></button><p>n = 2라 0~4초에서 1.44초를 뽑아요. 하지만 Retry-After가 2초라서 적어도 2초를 기다려요.</p></li><li id="scene-7" data-scene="6"><button type="button" class="rp-scene"><span class="rp-num">7</span><span class="rp-label">요청 4 → 200 성공</span></button><p>t = 4.40초. 성공이에요. 시도 4번에 총 4.4초가 걸렸어요.</p></li></ol>
+</section>
+</div>
+</div>
+</main>
+<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core"><li>실패할 때마다 대기 상한이 두 배가 돼요(1 → 2 → 4 …, 최대 32초).</li><li>지터는 0과 상한 사이에서 대기를 뽑아요. 그래서 여러 사람이 같은 순간에 몰리지 않아요.</li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span>가 오면 적어도 그만큼 기다려요. 재시도 6번을 다 쓰면 포기하고 알려요.</li></ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2><p><span class="no">✕ 지터를 켜면 한 사람이 더 빨리 성공해요.</span><br><span class="fix"><strong>한 사람에게는 운이에요.</strong> 지터는 여러 사람의 재시도를 흩뜨려요. 갈림길 &quot;지터 끄기&quot;는 7.0초, 기본은 4.4초였어요. 뽑은 값이 달랐을 뿐이에요.</span></p><p><span class="no">✕ Retry-After가 있으면 백오프 계산은 필요 없어요.</span><br><span class="fix"><strong>실제 대기는 둘 가운데 큰 값이에요.</strong> 장면 6에서 계산값 1.44초보다 Retry-After 2초가 커서 2초를 기다렸어요.</span></p></div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified"><li>네트워크 지연은 0이에요. 점이 움직이는 시간은 보여 주기용이에요.</li><li>요청 하나만 봐요. 여러 사람이 몰리는 모습은 나란히 비교형에서 봐요.</li><li>무작위 값(0.44, 1.96 …)과 응답 순서는 대본에 정해 둔 예시예요.</li><li>요청이 <span class="term" data-term="idempotent" tabindex="0">멱등</span>이거나 <code>Idempotency-Key</code>를 붙였다고 봐요. 그래야 재시도가 안전해요.</li></ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms"><li><span class="term" data-term="backoff" tabindex="0">지수 백오프</span></li><li><span class="term" data-term="jitter" tabindex="0">지터</span></li><li><span class="term" data-term="s429" tabindex="0">429</span></li><li><span class="term" data-term="s503" tabindex="0">503</span></li><li><span class="term" data-term="retry-after" tabindex="0">Retry-After</span></li><li><span class="term" data-term="idempotent" tabindex="0">멱등</span></li></ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip"><li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" target="_blank" rel="noopener">AWS Architecture Blog, Exponential Backoff And Jitter</a></li><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Amazon Builders&#39; Library, Timeouts, retries, and backoff with jitter</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6585#section-4" target="_blank" rel="noopener">RFC 6585 §4 (429 Too Many Requests)</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" target="_blank" rel="noopener">RFC 9110 §10.2.3 (Retry-After)</a></li></ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="/harness-james:learn-ste quiz 지수 백오프와 지터">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>/harness-james:learn-ste quiz 지수 백오프와 지터</code></span>
+</div>
+</div>
+</footer>
+</div>
+<script type="application/json" id="viz-data">{"schema":"learn-viz-src/1","slug":"backoff-jitter-replay","title":"지수 백오프와 지터","docTitle":"지수 백오프와 지터","format":"replay","reason":{"kind":"auto","text":"과정을 다루는 개념이라 단계 재생형으로 보여 줘요."},"definition":"실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.","learn":["실패할 때마다 다음 대기를 어떻게 계산하는지","[[jitter]]가 대기 시간을 어떻게 흩뜨리는지","[[retry-after]](기다릴 시간을 알려 주는 응답 머리글)와 최대 재시도가 언제 끼어드는지"],"terms":{"backoff":{"name":"지수 백오프","def":"실패할 때마다 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요."},"jitter":{"name":"지터","def":"대기 시간에 무작위 값을 섞는 일이에요. 여러 클라이언트가 같은 순간에 다시 몰리지 않게 해요."},"s429":{"name":"429","def":"너무 많이 보냈다는 응답이에요(RFC 6585 §4). 잠시 뒤 다시 보내야 해요."},"s503":{"name":"503","def":"서버가 잠시 일을 못 한다는 응답이에요. 멈춤이나 점검 때 와요."},"retry-after":{"name":"Retry-After","def":"다시 보내기 전에 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 적어도 그만큼 기다려요."},"idempotent":{"name":"멱등","def":"같은 요청을 두 번 받아도 결과가 같은 성질이에요. 멱등이 아니면 `Idempotency-Key`를 붙여야 재시도가 안전해요."}},"recap":{"core":["실패할 때마다 대기 상한이 두 배가 돼요(1 → 2 → 4 …, 최대 32초).","지터는 0과 상한 사이에서 대기를 뽑아요. 그래서 여러 사람이 같은 순간에 몰리지 않아요.","[[retry-after]]가 오면 적어도 그만큼 기다려요. 재시도 6번을 다 쓰면 포기하고 알려요."],"myths":[{"claim":"지터를 켜면 한 사람이 더 빨리 성공해요.","fix":"**한 사람에게는 운이에요.** 지터는 여러 사람의 재시도를 흩뜨려요. 갈림길 \"지터 끄기\"는 7.0초, 기본은 4.4초였어요. 뽑은 값이 달랐을 뿐이에요."},{"claim":"Retry-After가 있으면 백오프 계산은 필요 없어요.","fix":"**실제 대기는 둘 가운데 큰 값이에요.** 장면 6에서 계산값 1.44초보다 Retry-After 2초가 커서 2초를 기다렸어요."}],"simplified":["네트워크 지연은 0이에요. 점이 움직이는 시간은 보여 주기용이에요.","요청 하나만 봐요. 여러 사람이 몰리는 모습은 나란히 비교형에서 봐요.","무작위 값(0.44, 1.96 …)과 응답 순서는 대본에 정해 둔 예시예요.","요청이 [[idempotent]]이거나 `Idempotency-Key`를 붙였다고 봐요. 그래야 재시도가 안전해요."]},"sources":[{"label":"AWS Architecture Blog, Exponential Backoff And Jitter","url":"https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"},{"label":"Amazon Builders' Library, Timeouts, retries, and backoff with jitter","url":"https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"},{"label":"RFC 6585 §4 (429 Too Many Requests)","url":"https://www.rfc-editor.org/rfc/rfc6585#section-4"},{"label":"RFC 9110 §10.2.3 (Retry-After)","url":"https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3"}],"stage":{"title":"다시 보기: 취소 요청 하나","actors":[{"id":"sender","name":"우리 서버","role":"보내는 쪽","icon":"server","state":"n = 0","insideTitle":"우리 서버가 기억하는 것","inside":[{"k":"실패 횟수 n","v":"0번"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"6번 / 최대 6번"},{"k":"`Idempotency-Key`","v":"`7f3c9a1e…` 모든 재시도에 같은 키를 붙여요"}]},{"id":"recv","name":"예약 API","role":"받는 쪽","icon":"api","state":"상태 모름","insideTitle":"받는 쪽에서 본 것","inside":[{"k":"지금 상태","v":"아직 응답 전"},{"k":"받은 요청","v":"0번"},{"k":"실제 취소 처리","v":"0번"}]}],"wireRows":4,"timeline":{"unit":"초","label":"t","advance":"기다린 시간","ok":"성공","fail":"실패"},"meter":{"label":"남은 대기","band":"뽑을 수 있는 범위","pick":"뽑은 값","unit":"초"},"calc":{"title":"대기 계산","hint":"`base` 1초 · `cap` 32초 · 최대 재시도 6번","empty":"첫 실패를 받으면 여기서 다음 대기를 계산해요.","formula":[{"text":"wait = "},{"text":"max(Retry-After, ","part":"ra"},{"text":"random(0, ","part":"rand"},{"text":"min(cap, ","part":"min"},{"text":"base × 2ⁿ","part":"exp"},{"text":")","part":"min"},{"text":")","part":"rand"},{"text":")","part":"ra"}]},"table":{"title":"상태표","hint":"바뀐 칸이 빛나요","columns":["시도","받은 응답","다음 대기","누적 시간","남은 재시도"],"empty":"아직 받은 응답이 없어요. 재생 단추나 → 키를 눌러요."},"branchLabel":"갈림길","branches":[{"id":"main","label":"기본","steps":[{"title":"요청 1 → 503","text":"t = 0.00초. 우리 서버가 예약 서비스의 API(요청 창구)에 취소 요청을 보내요. 예약 API가 멈춰 있어서 [[s503]]을 돌려줘요.","from":"sender","to":"recv","label":"요청 1","t":0,"reply":{"label":"503","tone":"fail"},"note":"`HTTP/1.1 503 Service Unavailable`","states":{"sender":"n = 1","recv":"멈춤 · 503"},"inside":{"sender":[{"k":"실패 횟수 n","v":"1번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"6번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"멈춤(503)"},{"k":"받은 요청","v":"1번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"1","cells":["1",{"text":"503","mark":"fail"},"—","0.00초","6"]}]},{"title":"대기 계산 → 0.44초","text":"첫 실패라서 n = 0이에요. 상한은 1초예요. 0~1초 사이에서 0.44초를 뽑아요.","advance":0.44,"calc":{"lines":[{"part":"exp","code":"n = 0","note":"실패한 횟수"},{"part":"exp","code":"base × 2⁰ = 1 × 1 = 1","note":"지수로 커져요"},{"part":"min","code":"min(32, 1) = 1","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 1) = 0.44","note":"[[jitter]]"},{"part":"ra","code":"Retry-After 없음 → 0.44","note":"그대로"},{"code":"다음 요청 = 0.00 + 0.44 = 0.44초","total":true}],"hint":"1번째 시도가 실패했어요. n = 0으로 계산해요."},"meter":{"caption":"0~1초 중에서 뽑아요","band":[0,1],"pick":0.44,"value":0.44},"inside":{"sender":[{"k":"다음 보낼 시각","v":"0.44초"}]},"rows":[{"key":"1","cells":[null,null,"0.44초",null,null]}]},{"title":"요청 2 → 503","text":"t = 0.44초. 아직 멈춰 있어서 또 503이 와요.","from":"sender","to":"recv","label":"요청 2","t":0.44,"reply":{"label":"503","tone":"fail"},"note":"`HTTP/1.1 503 Service Unavailable`","states":{"sender":"n = 2","recv":"멈춤 · 503"},"inside":{"sender":[{"k":"실패 횟수 n","v":"2번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"5번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"멈춤(503)"},{"k":"받은 요청","v":"2번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"2","cells":["2",{"text":"503","mark":"fail"},"—","0.44초","5"]}]},{"title":"대기 계산 → 1.96초","text":"n = 1이라 상한이 2초로 커져요. 0~2초에서 1.96초를 뽑아요.","advance":1.96,"calc":{"lines":[{"part":"exp","code":"n = 1","note":"실패한 횟수"},{"part":"exp","code":"base × 2¹ = 1 × 2 = 2","note":"지수로 커져요"},{"part":"min","code":"min(32, 2) = 2","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 2) = 1.96","note":"[[jitter]]"},{"part":"ra","code":"Retry-After 없음 → 1.96","note":"그대로"},{"code":"다음 요청 = 0.44 + 1.96 = 2.40초","total":true}],"hint":"2번째 시도가 실패했어요. n = 1으로 계산해요."},"meter":{"caption":"0~2초 중에서 뽑아요","band":[0,2],"pick":1.96,"value":1.96},"inside":{"sender":[{"k":"다음 보낼 시각","v":"2.40초"}]},"rows":[{"key":"2","cells":[null,null,"1.96초",null,null]}]},{"title":"요청 3 → 429 + Retry-After: 2","text":"t = 2.40초. 예약 API가 돌아왔지만 바빠요. [[s429]]와 함께 [[retry-after]]: 2를 보내요.","from":"sender","to":"recv","label":"요청 3","t":2.4,"reply":{"label":"429 + RA 2","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests` `Retry-After: 2`","states":{"sender":"n = 3","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"3번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"4번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"3번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"3","cells":["3",{"text":"429 · RA 2","mark":"fail"},"—","2.40초","4"]}]},{"title":"대기 계산 → 2초","text":"n = 2라 0~4초에서 1.44초를 뽑아요. 하지만 Retry-After가 2초라서 적어도 2초를 기다려요.","advance":2,"calc":{"lines":[{"part":"exp","code":"n = 2","note":"실패한 횟수"},{"part":"exp","code":"base × 2² = 1 × 4 = 4","note":"지수로 커져요"},{"part":"min","code":"min(32, 4) = 4","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 4) = 1.44","note":"[[jitter]]"},{"part":"ra","code":"max(2, 1.44) = 2","note":"바닥 시간"},{"code":"다음 요청 = 2.40 + 2.00 = 4.40초","total":true}],"hint":"3번째 시도가 실패했어요. n = 2으로 계산해요."},"meter":{"caption":"0~4초 중에서 뽑아요","band":[0,4],"pick":1.44,"value":2,"mark":{"at":2,"label":"[[retry-after]] 바닥 2초"}},"inside":{"sender":[{"k":"다음 보낼 시각","v":"4.40초"}]},"rows":[{"key":"3","cells":[null,null,"2.00초",null,null]}]},{"title":"요청 4 → 200 성공","text":"t = 4.40초. 성공이에요. 시도 4번에 총 4.4초가 걸렸어요.","from":"sender","to":"recv","label":"요청 4","t":4.4,"reply":{"label":"200","tone":"ok"},"note":"`HTTP/1.1 200 OK` 취소를 처리했어요.","states":{"sender":"끝 · 성공","recv":"정상 · 200"},"inside":{"sender":[{"k":"실패 횟수 n","v":"3번(이제 쓰지 않아요)"},{"k":"다음 보낼 시각","v":"없음 · 성공"},{"k":"남은 재시도","v":"3번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"정상(200)"},{"k":"받은 요청","v":"4번, 모두 같은 키"},{"k":"실제 취소 처리","v":"1번. 같은 키가 다시 와도 한 번만 처리해요."}]},"rows":[{"key":"4","cells":["4",{"text":"200","mark":"ok"},"— 끝","4.40초","3(안 씀)"]}],"outcome":{"tone":"ok","text":"성공: 시도 4번, 총 4.4초"}}]},{"id":"nojitter","label":"지터 끄기","fork":{"from":"main","after":1},"calcOff":["rand"],"steps":[{"title":"대기 계산 → 1초","text":"지터가 없어서 뽑지 않아요. 상한 1초를 그대로 기다려요.","advance":1,"calc":{"lines":[{"part":"exp","code":"n = 0","note":"실패한 횟수"},{"part":"exp","code":"base × 2⁰ = 1 × 1 = 1","note":"지수로 커져요"},{"part":"min","code":"min(32, 1) = 1","note":"`cap`에서 잘라요"},{"part":"rand","code":"지터 없음 → 1","note":"그대로"},{"part":"ra","code":"Retry-After 없음 → 1","note":"그대로"},{"code":"다음 요청 = 0.00 + 1.00 = 1.00초","total":true}],"hint":"1번째 시도가 실패했어요. n = 0으로 계산해요."},"meter":{"caption":"상한 1초를 그대로 써요","value":1},"inside":{"sender":[{"k":"다음 보낼 시각","v":"1.00초"}]},"rows":[{"key":"1","cells":[null,null,"1.00초",null,null]}]},{"title":"요청 2 → 503","text":"t = 1.00초. 아직 멈춰 있어서 또 503이 와요.","from":"sender","to":"recv","label":"요청 2","t":1,"reply":{"label":"503","tone":"fail"},"note":"`HTTP/1.1 503 Service Unavailable`","states":{"sender":"n = 2","recv":"멈춤 · 503"},"inside":{"sender":[{"k":"실패 횟수 n","v":"2번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"5번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"멈춤(503)"},{"k":"받은 요청","v":"2번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"2","cells":["2",{"text":"503","mark":"fail"},"—","1.00초","5"]}]},{"title":"대기 계산 → 2초","text":"n = 1이라 상한 2초를 그대로 기다려요.","advance":2,"calc":{"lines":[{"part":"exp","code":"n = 1","note":"실패한 횟수"},{"part":"exp","code":"base × 2¹ = 1 × 2 = 2","note":"지수로 커져요"},{"part":"min","code":"min(32, 2) = 2","note":"`cap`에서 잘라요"},{"part":"rand","code":"지터 없음 → 2","note":"그대로"},{"part":"ra","code":"Retry-After 없음 → 2","note":"그대로"},{"code":"다음 요청 = 1.00 + 2.00 = 3.00초","total":true}],"hint":"2번째 시도가 실패했어요. n = 1으로 계산해요."},"meter":{"caption":"상한 2초를 그대로 써요","value":2},"inside":{"sender":[{"k":"다음 보낼 시각","v":"3.00초"}]},"rows":[{"key":"2","cells":[null,null,"2.00초",null,null]}]},{"title":"요청 3 → 429 + Retry-After: 2","text":"t = 3.00초. 429와 함께 Retry-After: 2가 와요.","from":"sender","to":"recv","label":"요청 3","t":3,"reply":{"label":"429 + RA 2","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests` `Retry-After: 2`","states":{"sender":"n = 3","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"3번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"4번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"3번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"3","cells":["3",{"text":"429 · RA 2","mark":"fail"},"—","3.00초","4"]}]},{"title":"대기 계산 → 4초","text":"계산값 4초가 Retry-After 2초보다 커요. 그래서 4초를 기다려요.","advance":4,"calc":{"lines":[{"part":"exp","code":"n = 2","note":"실패한 횟수"},{"part":"exp","code":"base × 2² = 1 × 4 = 4","note":"지수로 커져요"},{"part":"min","code":"min(32, 4) = 4","note":"`cap`에서 잘라요"},{"part":"rand","code":"지터 없음 → 4","note":"그대로"},{"part":"ra","code":"max(2, 4) = 4","note":"바닥 시간"},{"code":"다음 요청 = 3.00 + 4.00 = 7.00초","total":true}],"hint":"3번째 시도가 실패했어요. n = 2으로 계산해요."},"meter":{"caption":"상한 4초를 그대로 써요","value":4,"mark":{"at":2,"label":"[[retry-after]] 바닥 2초"}},"inside":{"sender":[{"k":"다음 보낼 시각","v":"7.00초"}]},"rows":[{"key":"3","cells":[null,null,"4.00초",null,null]}]},{"title":"요청 4 → 200 성공","text":"t = 7.00초. 성공이에요. 기본보다 2.6초 늦어요. 한 사람에게는 운의 차이예요.","from":"sender","to":"recv","label":"요청 4","t":7,"reply":{"label":"200","tone":"ok"},"note":"`HTTP/1.1 200 OK` 취소를 처리했어요.","states":{"sender":"끝 · 성공","recv":"정상 · 200"},"inside":{"sender":[{"k":"실패 횟수 n","v":"3번(이제 쓰지 않아요)"},{"k":"다음 보낼 시각","v":"없음 · 성공"},{"k":"남은 재시도","v":"3번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"정상(200)"},{"k":"받은 요청","v":"4번, 모두 같은 키"},{"k":"실제 취소 처리","v":"1번. 같은 키가 다시 와도 한 번만 처리해요."}]},"rows":[{"key":"4","cells":["4",{"text":"200","mark":"ok"},"— 끝","7.00초","3(안 씀)"]}],"outcome":{"tone":"ok","text":"성공: 시도 4번, 총 7.0초 · 기본(4.4초)보다 2.6초 늦어요"}}]},{"id":"fail","label":"끝까지 실패하면?","fork":{"from":"main","after":6},"steps":[{"title":"요청 4 → 429","text":"t = 4.40초. 이번에도 429예요. Retry-After는 없어요.","from":"sender","to":"recv","label":"요청 4","t":4.4,"reply":{"label":"429","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests`","states":{"sender":"n = 4","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"4번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"3번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"4번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"4","cells":["4",{"text":"429","mark":"fail"},"—","4.40초","3"]}]},{"title":"대기 계산 → 5.12초","text":"n = 3이라 0~8초에서 5.12초를 뽑아요.","advance":5.12,"calc":{"lines":[{"part":"exp","code":"n = 3","note":"실패한 횟수"},{"part":"exp","code":"base × 2³ = 1 × 8 = 8","note":"지수로 커져요"},{"part":"min","code":"min(32, 8) = 8","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 8) = 5.12","note":"[[jitter]]"},{"part":"ra","code":"Retry-After 없음 → 5.12","note":"그대로"},{"code":"다음 요청 = 4.40 + 5.12 = 9.52초","total":true}],"hint":"4번째 시도가 실패했어요. n = 3으로 계산해요."},"meter":{"caption":"0~8초 중에서 뽑아요","band":[0,8],"pick":5.12,"value":5.12},"inside":{"sender":[{"k":"다음 보낼 시각","v":"9.52초"}]},"rows":[{"key":"4","cells":[null,null,"5.12초",null,null]}]},{"title":"요청 5 → 429","text":"t = 9.52초. 또 429예요.","from":"sender","to":"recv","label":"요청 5","t":9.52,"reply":{"label":"429","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests`","states":{"sender":"n = 5","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"5번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"2번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"5번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"5","cells":["5",{"text":"429","mark":"fail"},"—","9.52초","2"]}]},{"title":"대기 계산 → 9.87초","text":"n = 4라 0~16초에서 9.87초를 뽑아요.","advance":9.87,"calc":{"lines":[{"part":"exp","code":"n = 4","note":"실패한 횟수"},{"part":"exp","code":"base × 2⁴ = 1 × 16 = 16","note":"지수로 커져요"},{"part":"min","code":"min(32, 16) = 16","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 16) = 9.87","note":"[[jitter]]"},{"part":"ra","code":"Retry-After 없음 → 9.87","note":"그대로"},{"code":"다음 요청 = 9.52 + 9.87 = 19.39초","total":true}],"hint":"5번째 시도가 실패했어요. n = 4으로 계산해요."},"meter":{"caption":"0~16초 중에서 뽑아요","band":[0,16],"pick":9.87,"value":9.87},"inside":{"sender":[{"k":"다음 보낼 시각","v":"19.39초"}]},"rows":[{"key":"5","cells":[null,null,"9.87초",null,null]}]},{"title":"요청 6 → 429","text":"t = 19.39초. 또 429예요.","from":"sender","to":"recv","label":"요청 6","t":19.39,"reply":{"label":"429","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests`","states":{"sender":"n = 6","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"6번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"1번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"6번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"6","cells":["6",{"text":"429","mark":"fail"},"—","19.39초","1"]}]},{"title":"대기 계산 → 20.30초","text":"n = 5라 상한이 32초에 닿아요. 0~32초에서 20.30초를 뽑아요.","advance":20.3,"calc":{"lines":[{"part":"exp","code":"n = 5","note":"실패한 횟수"},{"part":"exp","code":"base × 2⁵ = 1 × 32 = 32","note":"지수로 커져요"},{"part":"min","code":"min(32, 32) = 32","note":"`cap`에서 잘라요"},{"part":"rand","code":"random(0, 32) = 20.30","note":"[[jitter]]"},{"part":"ra","code":"Retry-After 없음 → 20.30","note":"그대로"},{"code":"다음 요청 = 19.39 + 20.30 = 39.69초","total":true}],"hint":"6번째 시도가 실패했어요. n = 5으로 계산해요."},"meter":{"caption":"0~32초 중에서 뽑아요","band":[0,32],"pick":20.3,"value":20.3},"inside":{"sender":[{"k":"다음 보낼 시각","v":"39.69초"}]},"rows":[{"key":"6","cells":[null,null,"20.30초",null,null]}]},{"title":"요청 7 → 429","text":"t = 39.69초. 또 429예요. 재시도 6번을 다 썼어요.","from":"sender","to":"recv","label":"요청 7","t":39.69,"reply":{"label":"429","tone":"fail"},"note":"`HTTP/1.1 429 Too Many Requests`","states":{"sender":"n = 7","recv":"바쁨 · 429"},"inside":{"sender":[{"k":"실패 횟수 n","v":"7번 → 다음 대기 계산에 써요"},{"k":"다음 보낼 시각","v":"아직 계산 전"},{"k":"남은 재시도","v":"0번 / 최대 6번"}],"recv":[{"k":"지금 상태","v":"돌아왔지만 바쁨(429)"},{"k":"받은 요청","v":"7번, 모두 같은 키"},{"k":"실제 취소 처리","v":"0번"}]},"rows":[{"key":"7","cells":["7",{"text":"429","mark":"fail"},"—","39.69초","0"]}]},{"title":"포기: 실패 목록에 넣고 알림","text":"더 보내지 않아요. 이 취소 요청을 실패 목록에 넣고 담당자에게 알려요. 나중에 같은 키로 다시 보내도 두 번 처리하지 않아요.","note":"보내지 않아요. 실패 목록에 넣고 알림을 보내요.","states":{"sender":"포기 · 알림"},"inside":{"sender":[{"k":"실패 횟수 n","v":"7번(이제 쓰지 않아요)"},{"k":"다음 보낼 시각","v":"없음 · 포기"}]},"rows":[{"key":"7","cells":[null,null,"포기",null,null]}],"outcome":{"tone":"giveup","text":"포기: 재시도 6번을 다 썼어요 → 실패 목록에 넣고 알림"}}]}]}}</script>
+<script type="application/json" id="viz-scenes">[{"id":"scene-1","title":"요청 1 → 503"},{"id":"scene-2","title":"대기 계산 → 0.44초"},{"id":"scene-3","title":"요청 2 → 503"},{"id":"scene-4","title":"대기 계산 → 1.96초"},{"id":"scene-5","title":"요청 3 → 429 + Retry-After: 2"},{"id":"scene-6","title":"대기 계산 → 2초"},{"id":"scene-7","title":"요청 4 → 200 성공"},{"id":"scene-8","title":"대기 계산 → 1초","branch":"지터 끄기"},{"id":"scene-9","title":"요청 2 → 503","branch":"지터 끄기"},{"id":"scene-10","title":"대기 계산 → 2초","branch":"지터 끄기"},{"id":"scene-11","title":"요청 3 → 429 + Retry-After: 2","branch":"지터 끄기"},{"id":"scene-12","title":"대기 계산 → 4초","branch":"지터 끄기"},{"id":"scene-13","title":"요청 4 → 200 성공","branch":"지터 끄기"},{"id":"scene-14","title":"요청 4 → 429","branch":"끝까지 실패하면?"},{"id":"scene-15","title":"대기 계산 → 5.12초","branch":"끝까지 실패하면?"},{"id":"scene-16","title":"요청 5 → 429","branch":"끝까지 실패하면?"},{"id":"scene-17","title":"대기 계산 → 9.87초","branch":"끝까지 실패하면?"},{"id":"scene-18","title":"요청 6 → 429","branch":"끝까지 실패하면?"},{"id":"scene-19","title":"대기 계산 → 20.30초","branch":"끝까지 실패하면?"},{"id":"scene-20","title":"요청 7 → 429","branch":"끝까지 실패하면?"},{"id":"scene-21","title":"포기: 실패 목록에 넣고 알림","branch":"끝까지 실패하면?"}]</script>
+<script>
+// Backoff schedule for one request. The replay template compares MODEL.times(branch) with the drawn message times.
+const MODEL = {
+  policy: { base: 1, factor: 2, cap: 32, maxRetries: 6 },
+  // the random draws and Retry-After values the scene script uses (one per failure)
+  branches: {
+    main: { jitter: true, picks: [0.44, 1.96, 1.44], retryAfter: [0, 0, 2] },
+    nojitter: { jitter: false, picks: [null, null, null], retryAfter: [0, 0, 2] },
+    fail: { jitter: true, picks: [0.44, 1.96, 1.44, 5.12, 9.87, 20.30], retryAfter: [0, 0, 2, 0, 0, 0] },
+  },
+  ceiling(n) {
+    const p = MODEL.policy;
+    return Math.min(p.cap, p.base * Math.pow(p.factor, n));
+  },
+  wait(n, pick, retryAfter, jitter) {
+    return Math.max(retryAfter || 0, jitter ? pick : MODEL.ceiling(n));
+  },
+  times(branchId) {
+    const b = MODEL.branches[branchId];
+    if (!b) return [];
+    const out = [0];
+    let t = 0;
+    b.picks.forEach((pick, n) => {
+      t += MODEL.wait(n, pick, b.retryAfter[n], b.jitter);
+      out.push(Math.round(t * 100) / 100);
+    });
+    return out;
+  },
+  checks() {
+    const last = (id) => MODEL.times(id)[MODEL.times(id).length - 1];
+    return [
+      { name: '지터 없는 대기 1·2·4·8·16·32초', want: [1, 2, 4, 8, 16, 32], got: [0, 1, 2, 3, 4, 5].map((n) => MODEL.ceiling(n)) },
+      { name: '기본: 요청 시각 0, 0.44, 2.40, 4.40초', want: [0, 0.44, 2.4, 4.4], got: MODEL.times('main') },
+      { name: '기본: 장면 6 대기 max(2, 1.44) = 2초', want: 2, got: MODEL.wait(2, 1.44, 2, true) },
+      { name: '지터 끄기: 요청 시각 0, 1, 3, 7초', want: [0, 1, 3, 7], got: MODEL.times('nojitter') },
+      { name: '끝까지 실패: 요청 5·6·7 시각 9.52, 19.39, 39.69초', want: [9.52, 19.39, 39.69], got: MODEL.times('fail').slice(4) },
+      { name: '끝까지 실패: 요청 7번 = 첫 요청 + 재시도 6번', want: MODEL.policy.maxRetries + 1, got: MODEL.times('fail').length },
+      { name: '기본 성공 4.4초, 지터 끄기 성공 7.0초', want: [4.4, 7], got: [last('main'), last('nojitter')] },
+    ];
+  },
+};
+</script>
+<script>
+/* viz:common-js:start */
+// Frame for every learn-viz page. Pure string helpers (md, frameHtml) also run in Node: viz-build loads this file
+// with node:vm to prerender the band, head, recap and foot. Browser part wires tooltips, copy button and __vizCheck.
+const Viz = (() => {
+  const FORMATS = {
+    story: { no: '①', name: '스크롤 이야기형' },
+    lab: { no: '②', name: '실험실형' },
+    replay: { no: '③', name: '단계 재생형' },
+    anatomy: { no: '④', name: '분해도형' },
+    compare: { no: '⑤', name: '나란히 비교형' },
+  };
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  let TERMS = {};
+
+  // Inline markup: [[id]] / [[id|label]] term, **bold**, `code`, \x escapes one of \ * ` [ ] |. Everything else is escaped.
+  function parse(text, onTerm) {
+    const src = String(text ?? '');
+    let out = '';
+    let bold = false;
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length && '\\*`[]|'.includes(src[i + 1])) { out += esc(src[i + 1]); i += 2; continue; }
+      if (c === '`') {
+        const j = src.indexOf('`', i + 1);
+        if (j > i) { out += `<code>${esc(src.slice(i + 1, j))}</code>`; i = j + 1; continue; }
+      }
+      if (c === '*' && src[i + 1] === '*') { out += bold ? '</strong>' : '<strong>'; bold = !bold; i += 2; continue; }
+      if (c === '[' && src[i + 1] === '[') {
+        const j = src.indexOf(']]', i + 2);
+        if (j > i) {
+          const inner = src.slice(i + 2, j);
+          const bar = inner.indexOf('|');
+          const id = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+          const label = bar < 0 ? null : inner.slice(bar + 1).trim();
+          out += onTerm(id, label);
+          i = j + 2;
+          continue;
+        }
+      }
+      out += esc(c);
+      i += 1;
+    }
+    if (bold) out += '</strong>';
+    return out;
+  }
+  function md(text, opts = {}) {
+    const terms = opts.terms || TERMS;
+    return parse(text, (id, label) => {
+      const t = terms[id];
+      const shown = esc(label || (t ? t.name : id));
+      if (!t || opts.noTerms) return shown;
+      return `<span class="term" data-term="${esc(id)}" tabindex="0">${shown}</span>`;
+    });
+  }
+  function termRefs(text) {
+    const ids = [];
+    parse(text, (id) => { ids.push(id); return ''; });
+    return ids;
+  }
+
+  function quizCommand(data) { return data.quizCommand || `/harness-james:learn-ste quiz ${data.title}`; }
+  function frameHtml(data) {
+    const opts = { terms: data.terms || {} };
+    const m = (t) => md(t, opts);
+    const f = FORMATS[data.format] || { no: '?', name: String(data.format) };
+    const reason = data.reason && data.reason.text;
+    const learn = (data.learn || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const recap = data.recap || {};
+    const core = (recap.core || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const myths = (recap.myths || []).map((x) => `<p><span class="no">✕ ${m(x.claim)}</span><br><span class="fix">${m(x.fix)}</span></p>`).join('');
+    const simplified = (recap.simplified || []).map((t) => `<li>${m(t)}</li>`).join('');
+    const terms = Object.keys(opts.terms).map((id) => `<li><span class="term" data-term="${esc(id)}" tabindex="0">${esc(opts.terms[id].name)}</span></li>`).join('');
+    const sources = (data.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
+    const cmd = quizCommand(data);
+    const top = `<header class="band" id="viz-band">
+<span class="badge" id="viz-badge" data-format="${esc(data.format)}"><b>형식 ${f.no}</b> ${f.name}</span>
+<span class="reason" id="viz-reason" data-kind="${esc(data.reason && data.reason.kind)}">${m(reason)}</span>
+</header>
+<section class="head" id="viz-head" aria-labelledby="viz-title">
+<h1 id="viz-title">${esc(data.title)}</h1>
+<p class="lead" id="viz-definition">${m(data.definition)}</p>
+<div class="learn">
+<h2>이 페이지를 보면 알게 되는 것 3가지</h2>
+<ol id="viz-learn">${learn}</ol>
+</div>
+</section>`;
+    const bottom = `<section class="summary" id="viz-recap" aria-label="정리">
+<div class="panel"><h2>핵심 3줄</h2><ol id="viz-core">${core}</ol></div>
+<div class="panel myth" id="viz-myths"><h2>흔한 오해</h2>${myths}</div>
+<div class="panel"><h2>이 모형이 단순화한 것</h2><ul id="viz-simplified">${simplified}</ul></div>
+</section>
+<footer class="foot" id="viz-foot">
+<div><h2>용어</h2><ul class="terms" id="viz-terms">${terms}</ul></div>
+<div><h2>출처</h2><ul id="viz-sources" data-ste="skip">${sources}</ul></div>
+<div><h2>다음 단계</h2>
+<div class="next" id="viz-next">
+<button type="button" class="btn primary" id="next-step" data-copy="${esc(cmd)}">퀴즈 명령 복사</button>
+<input type="text" class="copy-fallback" id="next-step-text" readonly hidden aria-label="복사할 명령">
+<span class="copy-msg" id="next-step-msg" aria-live="polite" data-ste="skip"><code>${esc(cmd)}</code></span>
+</div>
+</div>
+</footer>`;
+    return { top, bottom };
+  }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function fmt(x, d = 2) { return x == null || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(d); }
+  function sceneFromHash(hash) {
+    const h = hash ?? (typeof location !== 'undefined' ? location.hash : '');
+    const r = /^#scene-(\d+)$/.exec(h || '');
+    return r ? Number(r[1]) : null;
+  }
+
+  const checkFns = [];
+  function addChecks(fn) { checkFns.push(fn); }
+  function rowOk(row) {
+    if (typeof row.ok === 'boolean') return row.ok;
+    if (typeof row.want === 'number' && typeof row.got === 'number') return Math.abs(row.want - row.got) <= (row.tol ?? 1e-9);
+    return JSON.stringify(row.want) === JSON.stringify(row.got);
+  }
+  function runChecks() {
+    const rows = [];
+    const fns = [];
+    if (typeof MODEL !== 'undefined' && MODEL && typeof MODEL.checks === 'function') fns.push(['MODEL.checks', () => MODEL.checks()]);
+    checkFns.forEach((fn, i) => fns.push([`Viz.addChecks #${i + 1}`, fn]));
+    for (const [label, fn] of fns) {
+      try {
+        for (const row of fn() || []) rows.push({ name: String(row.name), want: row.want, got: row.got, ok: rowOk(row) });
+      } catch (e) {
+        rows.push({ name: label, want: '오류 없음', got: String((e && e.message) || e), ok: false });
+      }
+    }
+    return rows;
+  }
+
+  const chartTip = (() => {
+    let el = null;
+    function show(html, x, y) {
+      if (!el) { el = document.createElement('div'); el.className = 'ctip'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      el.innerHTML = html;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+      el.style.top = `${y - h - 12 < 8 ? y + 16 : y - h - 12}px`;
+    }
+    function hide() { if (el) el.hidden = true; }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  })();
+
+  function setupTerms() {
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.id = 'viz-term-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let owner = null;
+    function show(el) {
+      const t = TERMS[el.dataset.term];
+      if (!t) return;
+      if (owner && owner !== el) owner.removeAttribute('aria-describedby');
+      owner = el;
+      tip.innerHTML = `<b>${esc(t.name)}</b><span>${md(t.def, { noTerms: true })}</span>`;
+      el.setAttribute('aria-describedby', tip.id);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.classList.add('is-on');
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+    function hide() {
+      if (owner) owner.removeAttribute('aria-describedby');
+      owner = null;
+      tip.classList.remove('is-on');
+    }
+    const termOf = (e) => (e.target && e.target.closest ? e.target.closest('.term[data-term]') : null);
+    document.addEventListener('mouseover', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('mouseout', (e) => { const el = termOf(e); if (el && el === owner && !el.contains(e.relatedTarget)) hide(); });
+    document.addEventListener('focusin', (e) => { const el = termOf(e); if (el) show(el); });
+    document.addEventListener('focusout', (e) => { if (termOf(e) === owner) hide(); });
+    document.addEventListener('click', (e) => { const el = termOf(e); if (el) show(el); else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, { passive: true });
+    return { show, hide };
+  }
+
+  function setupCopy() {
+    const btn = document.getElementById('next-step');
+    const out = document.getElementById('next-step-text');
+    const msg = document.getElementById('next-step-msg');
+    if (!btn || !out || !msg) return;
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copy;
+      const fallback = () => {
+        out.hidden = false;
+        out.value = text;
+        out.focus();
+        out.select();
+        msg.textContent = '복사가 막혀 있어요. 위 칸의 글을 선택해 두었어요. 키보드로 복사해요.';
+      };
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+        navigator.clipboard.writeText(text).then(() => { out.hidden = true; msg.textContent = `복사했어요: ${text}`; }, fallback);
+      } catch (_) {
+        fallback();
+      }
+    });
+  }
+
+  const api = {
+    FORMATS, esc, md, termRefs, frameHtml, quizCommand, reduced, fmt, sceneFromHash, addChecks, runChecks, chartTip,
+    data: null, scenes: [], tip: null,
+  };
+  api.boot = function boot() {
+    const readJson = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+    const data = readJson('viz-data');
+    if (!data) throw new Error('learn-viz: #viz-data가 없어요');
+    TERMS = data.terms || {};
+    api.data = data;
+    api.scenes = readJson('viz-scenes') || [];
+    api.tip = setupTerms();
+    setupCopy();
+    window.__vizCheck = runChecks;
+    return data;
+  };
+  return api;
+})();
+const DATA = typeof document !== 'undefined' && document.getElementById('viz-data') ? Viz.boot() : null;
+/* viz:common-js:end */
+/* viz:engine:start replay-engine */
+// Replay engine shared by the replay (③) and compare (⑤) templates. It knows nothing about any concept.
+// A script is { scenes: [{ id, label, html?, detail?, end }], rate, readout? }.
+//   label  plain text (screen reader, dot title)   html  list label markup (defaults to escaped label)
+//   detail markup under the list label              end   scene end on the script clock (strictly increasing)
+// Scene i spans (end[i-1], end[i]]; its resting state is its end. The engine owns play/pause, step, scrub,
+// speed, keyboard (Space, ←, →, Home, End), the scene list ids and #scene-N hashes. No autoplay.
+const ReplayEngine = (() => {
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+  // eased progress of a sub-motion that runs from a to b inside a scene's local 0..1
+  const seg = (p, a, b) => easeOut((p - a) / (b - a));
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  const ICON = {
+    first: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM14 3v10L5 8z"/></svg>',
+    prev: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg>',
+    next: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg>',
+    play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',
+  };
+  // control styles travel with the engine so both templates draw the same bar
+  const CSS = `
+.rp { display: grid; gap: 10px; }
+.rp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px; }
+.rp-btn:hover { border-color: var(--muted); }
+.rp-btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.rp-play { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; min-width: 88px; justify-content: center; }
+@media (max-width: 480px) { .rp-buttons { gap: 4px; } .rp-btn { padding: 6px 9px; gap: 4px; } .rp-play { min-width: 0; } }
+.rp-track { position: relative; height: 30px; cursor: pointer; touch-action: none; margin-inline: 8px; }
+.rp-rail { position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.rp-fill { height: 100%; width: 0; background: var(--accent); }
+.rp-dots { position: absolute; inset: 0; pointer-events: none; }
+.rp-dot { position: absolute; top: 10px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.rp-dot.is-past { border-color: var(--accent); background: var(--accent); }
+.rp-thumb { position: absolute; top: 6px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.25); pointer-events: none; }
+.rp-track:focus-visible { outline-offset: 4px; }
+.rp-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rp-readout { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rp-list li { border-radius: 8px; padding: 6px 8px; border: 1px solid transparent; scroll-margin-top: 16px; }
+.rp-list li.is-current { background: var(--sunk); border-color: var(--border); }
+.rp-list li p { margin: 2px 0 0 30px; font-size: 13px; color: var(--muted); }
+.rp-scene { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.rp-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--border); color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-current .rp-num { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.rp-label { font-weight: 600; font-size: 14px; }
+.rp-list li:target { outline: 2px solid var(--accent); }`;
+  function injectCss() {
+    if (typeof document === 'undefined' || document.getElementById('rp-engine-css')) return;
+    const el = document.createElement('style');
+    el.id = 'rp-engine-css';
+    el.textContent = CSS;
+    document.head.appendChild(el);
+  }
+  let uid = 0;
+
+  function listItem(s, i) {
+    return `<li id="${esc(s.id)}" data-scene="${i}"><button type="button" class="rp-scene"><span class="rp-num">${i + 1}</span><span class="rp-label">${s.html ?? esc(s.label)}</span></button>${s.detail ? `<p>${s.detail}</p>` : ''}</li>`;
+  }
+
+  function mount({ controls, list, render, reducedQuery, keys = true, speeds = [0.5, 1, 2], onScene }) {
+    injectCss();
+    const name = `rp${++uid}`;
+    const rq = reducedQuery !== undefined ? reducedQuery : (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
+    let script = null, ends = [], total = 1, pos = 0, playing = false, speed = 1, stopAt = null;
+    let raf = 0, timer = 0, lastTs = 0, lastIdx = -1;
+    const reduced = () => !!(rq && rq.matches);
+
+    controls.classList.add('rp');
+    controls.innerHTML = `
+      <div class="rp-buttons" role="group" aria-label="재생 조작">
+        <button type="button" class="rp-btn" data-rp="first" aria-label="처음으로">${ICON.first}<span>처음</span></button>
+        <button type="button" class="rp-btn" data-rp="prev" aria-label="한 칸 뒤로 (← 키)">${ICON.prev}<span>한 칸</span></button>
+        <button type="button" class="rp-btn rp-play" data-rp="play" aria-label="재생 (Space 키)" aria-pressed="false">${ICON.play}<span>재생</span></button>
+        <button type="button" class="rp-btn" data-rp="next" aria-label="한 칸 앞으로 (→ 키)"><span>한 칸</span>${ICON.next}</button>
+      </div>
+      <div class="rp-track" role="slider" tabindex="0" aria-label="재생 위치. 끌어서 옮겨요" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rp-rail"><div class="rp-fill"></div></div>
+        <div class="rp-dots"></div>
+        <div class="rp-thumb"></div>
+      </div>
+      <div class="rp-meta">
+        <span class="rp-readout"></span>
+        <fieldset class="rp-speed seg"><legend>빠르기</legend>
+          ${speeds.map((v) => `<label><input type="radio" name="${name}-speed" value="${v}"${v === 1 ? ' checked' : ''}><span>${v}×</span></label>`).join('')}
+        </fieldset>
+      </div>
+      <p class="rp-live sr-only" aria-live="polite"></p>`;
+    const $ = (s) => controls.querySelector(s);
+    const btnPlay = $('[data-rp="play"]'), track = $('.rp-track'), fill = $('.rp-fill'), thumb = $('.rp-thumb');
+    const dots = $('.rp-dots'), readout = $('.rp-readout'), live = $('.rp-live');
+
+    const idxAt = (p) => { for (let i = 0; i < ends.length; i++) if (p <= ends[i] + 1e-9) return i; return ends.length - 1; };
+    const startOf = (i) => (i > 0 ? ends[i - 1] : 0);
+    function state() {
+      const idx = idxAt(pos), s = startOf(idx), e = ends[idx];
+      return { pos, total, idx, scene: script.scenes[idx], local: e > s ? clamp01((pos - s) / (e - s)) : 1, playing, speed, reduced: reduced(), script };
+    }
+    function draw(announce) {
+      const st = state();
+      render(st);
+      const f = total ? pos / total : 0;
+      fill.style.width = `${f * 100}%`;
+      thumb.style.left = `${f * 100}%`;
+      track.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+      const text = `장면 ${st.idx + 1}/${script.scenes.length}: ${st.scene.label}`;
+      track.setAttribute('aria-valuetext', text);
+      readout.textContent = script.readout ? script.readout(st) : `장면 ${st.idx + 1}/${script.scenes.length}`;
+      const playHtml = playing ? `${ICON.pause}<span>멈춤</span>` : `${ICON.play}<span>재생</span>`;
+      if (btnPlay.innerHTML !== playHtml) btnPlay.innerHTML = playHtml;
+      btnPlay.setAttribute('aria-label', playing ? '멈춤 (Space 키)' : '재생 (Space 키)');
+      btnPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      dots.querySelectorAll('.rp-dot').forEach((d, i) => d.classList.toggle('is-past', ends[i] <= pos + 1e-9));
+      if (list) list.querySelectorAll('[data-scene]').forEach((li) => {
+        const on = Number(li.dataset.scene) === st.idx;
+        li.classList.toggle('is-current', on);
+        if (on) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      });
+      if (st.idx !== lastIdx) {
+        if (announce !== false && !playing) live.textContent = text;
+        const prev = lastIdx; lastIdx = st.idx;
+        if (onScene) onScene(st, prev);
+      }
+    }
+    function stopLoops() { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0; }
+    function halt() { stopLoops(); playing = false; stopAt = null; }
+    function pause() { halt(); draw(); }
+    function setPos(p, announce) { pos = Math.min(total, Math.max(0, p)); draw(announce); }
+    function frame(ts) {
+      const dt = Math.min(0.1, (ts - lastTs) / 1000); lastTs = ts;
+      let p = pos + dt * script.rate * speed;
+      let done = false;
+      if (stopAt != null && p >= stopAt) { p = stopAt; done = true; }
+      if (p >= total) { p = total; done = true; }
+      pos = p;
+      if (done) { playing = false; stopAt = null; raf = 0; draw(); return; }
+      draw(false);
+      raf = requestAnimationFrame(frame);
+    }
+    // reduced motion: no in-between frames, hop from scene end to scene end
+    function hop() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      const target = atEnd ? ends[Math.min(i + 1, ends.length - 1)] : ends[i];
+      setPos(target);
+      if (stopAt != null && pos >= stopAt - 1e-9) return pause();
+      if (pos >= total - 1e-9) return pause();
+      timer = setTimeout(hop, 1400 / speed);
+    }
+    function run(to) {
+      stopLoops(); playing = true; stopAt = to;
+      if (reduced()) { draw(); timer = setTimeout(hop, 0); return; }
+      lastTs = performance.now(); draw(); raf = requestAnimationFrame(frame);
+    }
+    function play() { if (pos >= total - 1e-9) setPos(0, false); run(null); }
+    function toggle() { if (playing) pause(); else play(); }
+    function next() {
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      if (atEnd && i === ends.length - 1) return pause();
+      const target = atEnd ? ends[i + 1] : ends[i];
+      if (reduced()) { halt(); setPos(target); return; }
+      run(target);
+    }
+    function prev() {
+      halt();
+      const i = idxAt(pos), atEnd = pos >= ends[i] - 1e-9;
+      setPos(atEnd ? (i > 0 ? ends[i - 1] : 0) : startOf(i));
+    }
+    function first() { halt(); setPos(0); }
+    function goToScene(i) { halt(); setPos(ends[Math.max(0, Math.min(i, ends.length - 1))]); }
+    function findScene(id) { return script.scenes.findIndex((s) => s.id === id); }
+    // scrub: fraction 0..1 of the whole script. Reduced motion snaps to the nearest scene end.
+    function scrubTo(f) {
+      halt();
+      let p = clamp01(f) * total;
+      if (reduced()) p = [0, ...ends].reduce((a, b) => (Math.abs(b - p) < Math.abs(a - p) ? b : a), 0);
+      setPos(p, false);
+    }
+
+    function buildList() {
+      if (list) list.innerHTML = script.scenes.map(listItem).join('');
+    }
+    function buildDots() {
+      dots.innerHTML = ends.map((e, i) => `<span class="rp-dot" style="left:${(e / total) * 100}%" title="${i + 1}. ${esc(script.scenes[i].label)}"></span>`).join('');
+    }
+    // keep: 'start' (pos 0), 'end' (whole run), or a scene index to land on
+    function load(nextScript, keep = 'start') {
+      halt();
+      script = nextScript; ends = script.scenes.map((s) => s.end); total = ends[ends.length - 1];
+      buildList(); buildDots(); lastIdx = -1;
+      if (keep === 'end') pos = total;
+      else if (typeof keep === 'number') pos = ends[Math.max(0, Math.min(keep, ends.length - 1))];
+      else pos = 0;
+      draw(false);
+    }
+
+    controls.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rp]');
+      if (!b) return;
+      ({ first, prev, play: toggle, next })[b.dataset.rp]();
+    });
+    controls.addEventListener('change', (e) => {
+      if (e.target.name === `${name}-speed`) { speed = Number(e.target.value); if (playing && !reduced()) lastTs = performance.now(); }
+    });
+    if (list) list.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-scene]');
+      if (li && e.target.closest('button')) goToScene(Number(li.dataset.scene));
+    });
+    const fromX = (x) => { const r = track.getBoundingClientRect(); return r.width ? (x - r.left) / r.width : 0; };
+    let dragging = false;
+    track.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      try { track.setPointerCapture(e.pointerId); } catch (_) { /* capture is optional */ }
+      scrubTo(fromX(e.clientX)); e.preventDefault(); track.focus();
+    });
+    track.addEventListener('pointermove', (e) => { if (dragging) scrubTo(fromX(e.clientX)); });
+    const endDrag = () => { if (dragging) { dragging = false; draw(); } };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'Home') { first(); e.preventDefault(); }
+      if (e.key === 'End') { goToScene(ends.length - 1); e.preventDefault(); }
+    });
+    if (keys) document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+      if (e.key === ' ' || e.code === 'Space') {
+        if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return; // the focused control acts on Space itself
+        toggle(); e.preventDefault();
+      } else if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    });
+    function fromHash() {
+      const id = decodeURIComponent((location.hash || '').slice(1));
+      if (!id) return false;
+      const i = findScene(id);
+      if (i >= 0) { goToScene(i); return true; }
+      return false;
+    }
+    if (rq && rq.addEventListener) rq.addEventListener('change', () => { if (playing) { stopLoops(); run(stopAt); } });
+
+    return {
+      load, play, pause, toggle, next, prev, first, goToScene, findScene, fromHash, scrubTo,
+      redraw: () => draw(false), state: () => state(), listItem,
+    };
+  }
+  return { mount, seg, easeOut, clamp01, listItem };
+})();
+/* viz:engine:end replay-engine */
+// ③ replay template: draws DATA.stage (actors, steps, branches) on the shared ReplayEngine. Field reference: guide/replay.md.
+(() => {
+  const ST = DATA.stage;
+  const md = (t) => Viz.md(t);
+  const esc = Viz.esc;
+  const $ = (id) => document.getElementById(id);
+  const { seg, clamp01 } = ReplayEngine;
+  const ACTORS = ST.actors;
+  const AIDX = Object.fromEntries(ACTORS.map((a, i) => [a.id, i]));
+  const DUR = { msg: 1.4, calc: 2.6, note: 1.6 };
+  const OUT = [0, 0.42], HIT = [0.42, 0.52], BACK = [0.52, 0.92];
+  const LINES = [0.04, 0.5], RUN = [0.55, 1];
+  const MARK_LABEL = { ok: '성공', fail: '실패', giveup: '포기' };
+  const UNIT = (ST.timeline && ST.timeline.unit) || '초';
+  const near = (a, b) => Math.abs(a - b) < 0.005;
+  const num = (x) => (Number.isInteger(x) ? String(x) : Viz.fmt(x, 2));
+  const plain = (t) => { const d = document.createElement('div'); d.innerHTML = md(t); return d.textContent.trim(); };
+  const mk = (tone, lg) => `<i class="mk${lg ? ' mk-lg' : ''} mk-${tone}" role="img" aria-label="${MARK_LABEL[tone] || tone}"></i>`;
+
+  // same expansion as templates/replay.mjs expandBranches
+  const kindOf = (s) => s.kind || (s.from != null || s.to != null ? 'msg' : s.calc || s.meter ? 'calc' : 'note');
+  function expandBranches() {
+    const list = Array.isArray(ST.branches) && ST.branches.length ? ST.branches : [{ id: 'main', label: '기본', steps: ST.steps || [] }];
+    const out = [];
+    let n = 0;
+    list.forEach((b, index) => {
+      let shared = [];
+      if (b.fork) { const src = out.find((x) => x.id === b.fork.from); if (src) shared = src.items.slice(0, b.fork.after); }
+      const own = (b.steps || []).map((step) => ({ step, n: ++n, own: index > 0 }));
+      out.push({ id: b.id, label: b.label, index, calcOff: b.calcOff || [], items: [...shared, ...own] });
+    });
+    return out;
+  }
+
+  function compile(b) {
+    let end = 0, clock = 0, msgNo = 0;
+    const gaps = [];
+    const steps = b.items.map((it, i) => {
+      const s = it.step, kind = kindOf(s);
+      const o = { s, kind, i, n: it.n };
+      if (s.t != null && i > 0 && !near(s.t, clock)) gaps.push(`장면 ${i + 1}: t ${num(s.t)} ≠ ${num(clock)}`);
+      o.t0 = s.t != null ? s.t : clock;
+      o.adv = s.advance || 0;
+      o.t1 = o.t0 + o.adv;
+      clock = o.t1;
+      if (kind === 'msg') o.msgNo = ++msgNo;
+      o.commit = kind === 'msg' ? (s.reply ? BACK[1] : HIT[1]) : kind === 'calc' ? LINES[1] : 0.3;
+      end += DUR[kind] || DUR.note;
+      o.end = Math.round(end * 1000) / 1000;
+      return o;
+    });
+    const timed = !!ST.timeline && steps.some((o) => o.kind === 'msg' && o.s.t != null);
+    const tMax = Math.max(...steps.map((o) => o.t1));
+    const axisMax = ST.timeline && ST.timeline.max ? ST.timeline.max : tMax <= 5 ? 5 : tMax <= 8 ? 8 : Math.ceil((tMax + 1) / 5) * 5;
+    const c = {
+      b, steps, gaps, timed, axisMax, rate: 1,
+      scenes: steps.map((o) => ({ id: `scene-${o.n}`, label: plain(o.s.title), html: md(o.s.title), detail: o.s.text ? md(o.s.text) : '', end: o.end })),
+    };
+    c.readout = (st) => `장면 ${st.idx + 1}/${steps.length}${c.timed ? ` · ${(ST.timeline && ST.timeline.label) || 't'} = ${Viz.fmt(storyTime(st, c), 2)}${UNIT}` : ''}`;
+    return c;
+  }
+  const BRANCHES = expandBranches();
+  const COMPILED = BRANCHES.map(compile);
+  let cur = COMPILED[0];
+  const polColor = () => `var(--s${(cur.b.index % 6) + 1})`;
+
+  const sent = (o, st) => st.idx > o.i || (st.idx === o.i && st.local > 0);
+  const committed = (o, st) => st.idx > o.i || (st.idx === o.i && st.local >= o.commit - 1e-9);
+  function storyTime(st, c = cur) {
+    const o = c.steps[st.idx];
+    if (!o.adv) return o.t0;
+    const p = o.kind === 'calc' ? clamp01((st.local - RUN[0]) / (RUN[1] - RUN[0])) : st.local;
+    return o.t0 + o.adv * p;
+  }
+  function upTo(st) { return cur.steps.slice(0, st.idx + 1); }
+
+  // ---- cast and actor insides ----
+  function renderActors(st) {
+    const states = Object.fromEntries(ACTORS.map((a) => [a.id, a.state || '—']));
+    const inside = Object.fromEntries(ACTORS.map((a) => [a.id, (a.inside || []).map((r) => ({ ...r }))]));
+    for (const o of upTo(st)) {
+      if (!committed(o, st)) continue;
+      Object.assign(states, o.s.states || {});
+      for (const [id, rows] of Object.entries(o.s.inside || {})) {
+        for (const r of rows) {
+          const at = inside[id].findIndex((x) => x.k === r.k);
+          if (at >= 0) inside[id][at] = { ...r }; else inside[id].push({ ...r });
+        }
+      }
+    }
+    document.querySelectorAll('.actor-state[data-state]').forEach((el) => {
+      const h = md(states[el.dataset.state]);
+      if (el.innerHTML !== h) el.innerHTML = h;
+    });
+    const openBtn = document.querySelector('.actor[aria-expanded="true"]');
+    const box = $('rp-inside');
+    box.hidden = !openBtn;
+    if (!openBtn) return;
+    const a = ACTORS[AIDX[openBtn.dataset.actor]];
+    const rows = inside[a.id];
+    box.innerHTML = `<h3>${md(a.insideTitle || `${a.name} 속`)}</h3>${rows.length ? `<dl>${rows.map((r) => `<dt>${md(r.k)}</dt><dd>${md(r.v)}</dd>`).join('')}</dl>` : '<p class="hint">아직 기억하는 것이 없어요.</p>'}`;
+  }
+
+  // ---- message wire: a sequence diagram of the last few messages ----
+  let wireW = 0;
+  let centers = [];
+  function measureCenters() {
+    const wr = $('rp-wire').getBoundingClientRect();
+    centers = ACTORS.map((_, i) => { const r = $(`rp-actor-${i}`).getBoundingClientRect(); return r.left - wr.left + r.width / 2; });
+  }
+  const textW = (s, px) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? px : px * 0.6), 0);
+  function renderWire(st) {
+    const K = ST.wireRows || 5, RH = 28, H = K * RH + 10;
+    const W = Math.max(200, wireW || $('rp-wire').clientWidth || 400);
+    if (centers.length !== ACTORS.length || centers.some((x) => !(x > 0))) measureCenters();
+    const cx = (id) => centers[AIDX[id]] || 0;
+    const rows = [];
+    for (const o of upTo(st)) {
+      if (o.kind !== 'msg' || !sent(o, st)) continue;
+      const live = st.idx === o.i;
+      const p = live ? st.local : 1;
+      rows.push({ from: o.s.from, to: o.s.to, label: o.s.label, tone: o.s.tone || 'req', moving: live && p < HIT[1], prog: seg(p, ...OUT), now: live });
+      if (o.s.reply && p >= HIT[1]) rows.push({ from: o.s.to, to: o.s.from, label: o.s.reply.label, tone: o.s.reply.tone || 'info', moving: live && p < BACK[1], prog: seg(p, ...BACK), now: live, reply: true });
+    }
+    const cut = Math.max(0, rows.length - K);
+    const shown = rows.slice(cut);
+    let g = '';
+    centers.forEach((x) => { g += `<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 4"/>`; });
+    if (cut) g += `<text x="4" y="10">앞의 ${cut}줄 줄임</text>`;
+    shown.forEach((r, i) => {
+      const y = 14 + i * RH + 10, x0 = cx(r.from), x1 = cx(r.to), dir = Math.sign(x1 - x0) || 1;
+      const col = r.now ? (r.tone === 'ok' ? 'var(--ok)' : r.tone === 'fail' ? 'var(--fail)' : 'var(--accent)') : 'var(--muted)';
+      const tx = Math.min(W - 6 - textW(r.label, 11) / 2, Math.max(6 + textW(r.label, 11) / 2, (x0 + x1) / 2));
+      if (r.moving) {
+        g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-width="2" stroke-dasharray="4 4"/>`;
+        const pw = Math.max(40, textW(r.label, 12) + 18), px = x0 + (x1 - x0) * r.prog;
+        const left = Math.min(W - pw - 1, Math.max(1, px - pw / 2));
+        g += `<rect x="${left}" y="${y - 12}" width="${pw}" height="24" rx="12" fill="var(--surface)" stroke="${col}" stroke-width="2"/><text class="pill-t" x="${left + pw / 2}" y="${y + 4}" text-anchor="middle">${esc(r.label)}</text>`;
+        return;
+      }
+      g += `<line x1="${x0}" x2="${x1 - dir * 6}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${r.now ? 2 : 1.5}"${r.reply ? ' stroke-dasharray="5 3"' : ''}/>`;
+      g += `<path d="M${x1} ${y}l${-dir * 8} -4.5v9z" fill="${col}"/>`;
+      g += `<text class="${r.now ? 'lbl-now' : ''}" x="${tx}" y="${y - 6}" text-anchor="middle">${esc(r.label)}</text>`;
+      if (r.tone === 'ok') g += `<circle cx="${x1 - dir * 14}" cy="${y + 7}" r="3.5" fill="var(--ok)"/>`;
+      if (r.tone === 'fail') { const fx = x1 - dir * 14; g += `<path d="M${fx - 3.5} ${y + 3.5}l7 7M${fx + 3.5} ${y + 3.5}l-7 7" stroke="var(--fail)" stroke-width="1.8" stroke-linecap="round"/>`; }
+    });
+    if (!rows.length) g += `<text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle">아직 주고받은 것이 없어요</text>`;
+    $('rp-wire').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`;
+  }
+
+  // ---- box under the wire: meter (calc), message line, or note ----
+  function renderBox(st) {
+    const o = cur.steps[st.idx], s = o.s, box = $('rp-box');
+    box.style.setProperty('--pol', polColor());
+    let h = '';
+    if (s.meter) h = meterHtml(o, st);
+    else if (o.kind === 'msg' && st.local < o.commit) h = `<p class="meter-note">${md(s.label)} → ${md(ACTORS[AIDX[s.to]].name)}${s.reply ? ' · 응답을 기다려요' : ''}</p>`;
+    else if (s.note) h = `<p class="meter-note">${md(s.note)}</p>`;
+    else if (o.kind === 'msg') h = `<p class="meter-note">${md(s.label)} → ${s.reply ? md(s.reply.label) : md(ACTORS[AIDX[s.to]].name)}</p>`;
+    box.hidden = !h;
+    if (box.innerHTML !== h) box.innerHTML = h;
+  }
+  function meterHtml(o, st) {
+    const m = o.s.meter, MT = ST.meter || {}, unit = MT.unit || UNIT;
+    const scale = Math.max(m.max || 0, m.value, m.band ? m.band[1] : 0, m.mark ? m.mark.at : 0) || 1;
+    const live = st.idx === o.i;
+    const shown = !live || st.local >= LINES[1];
+    const run = live ? clamp01((st.local - RUN[0]) / (RUN[1] - RUN[0])) : 1;
+    const left = m.countdown === false ? m.value : m.value * (1 - run);
+    const pct = (x) => `${(x / scale) * 100}%`;
+    const keys = [];
+    if (m.band) keys.push(`<span><i class="k-band"></i>${md(MT.band || '고를 수 있는 범위')}</span>`);
+    if (m.pick != null) keys.push(`<span><i class="k-pick"></i>${md(MT.pick || '고른 값')}</span>`);
+    keys.push(`<span><i class="k-fill"></i>${md(MT.label || '남은 양')}</span>`);
+    if (m.mark) keys.push(`<span><i class="k-mark"></i>${md(m.mark.label || '')}</span>`);
+    return `<div class="meter-top"><span>${md(m.caption || '')}</span><span>${md(MT.label || '남은 양')} <b>${shown ? `${Viz.fmt(left, 2)}${unit}` : '계산 중'}</b></span></div>
+<div class="meter-track" role="img" aria-label="${esc(plain(MT.label || '남은 양'))} ${Viz.fmt(left, 2)}${unit}">
+${m.band ? `<div class="meter-band" style="left:${pct(m.band[0])};width:${pct(m.band[1] - m.band[0])}"></div>` : ''}
+${shown ? `<div class="meter-fill" style="width:${pct(left)}"></div>` : ''}
+${shown && m.pick != null ? `<div class="meter-pick" style="left:${pct(m.pick)}"></div>` : ''}
+${m.mark ? `<div class="meter-mark" style="left:${pct(m.mark.at)}"></div>` : ''}
+</div>
+<div class="meter-scale"><span>0${unit}</span><span>${num(scale)}${unit}</span></div>
+<div class="meter-key">${keys.join('')}</div>`;
+  }
+
+  function renderCaption(st) {
+    const s = cur.steps[st.idx].s;
+    const h = `<strong>장면 ${st.idx + 1} · ${md(s.title)}</strong>${s.text ? md(s.text) : ''}`;
+    if ($('rp-caption').innerHTML !== h) $('rp-caption').innerHTML = h;
+  }
+
+  // ---- time axis (only when stage.timeline is set and messages carry t) ----
+  let axisW = 0;
+  function renderAxis(st) {
+    const box = $('rp-axis');
+    box.hidden = !cur.timed;
+    if (!cur.timed) return;
+    const W = Math.max(200, axisW || box.clientWidth || 600), H = 104, L = 14, R = 14;
+    const X = (t) => L + (Math.min(t, cur.axisMax) / cur.axisMax) * (W - L - R);
+    const step = cur.axisMax <= 8 ? 1 : cur.axisMax <= 40 ? 5 : 10;
+    let g = `<line x1="${L}" x2="${W - R}" y1="78" y2="78" stroke="var(--border)" stroke-width="1"/>`;
+    for (let t = 0; t <= cur.axisMax + 1e-9; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="74" y2="82" stroke="var(--muted)" stroke-width="1"/><text x="${X(t)}" y="97" text-anchor="middle">${t}${UNIT}</text>`;
+    const base = COMPILED[0];
+    if (cur !== base) for (const o of base.steps) if (o.kind === 'msg' && o.s.t != null) g += `<circle cx="${X(o.t0)}" cy="38" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/>`;
+    const tNow = storyTime(st);
+    for (const o of upTo(st)) {
+      if (!o.adv) continue;
+      const w = st.idx > o.i ? o.adv : Math.max(0, tNow - o.t0);
+      if (w > 0) g += `<rect x="${X(o.t0)}" y="56" width="${Math.max(1, X(o.t0 + w) - X(o.t0))}" height="8" rx="3" fill="${polColor()}"/>`;
+    }
+    let lastLbl = -99;
+    for (const o of upTo(st)) {
+      if (o.kind === 'msg' && sent(o, st)) {
+        const x = X(o.t0), done = committed(o, st), tone = o.s.reply ? o.s.reply.tone || 'info' : o.s.tone || 'info';
+        if (!done || tone === 'info') g += `<circle cx="${x}" cy="38" r="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`;
+        else if (tone === 'ok') g += `<circle cx="${x}" cy="38" r="6" fill="var(--ok)" stroke="var(--surface)" stroke-width="2"/>`;
+        else g += `<path d="M${x - 5} 33 l10 10 M${x + 5} 33 l-10 10" stroke="var(--fail)" stroke-width="2.4" stroke-linecap="round"/>`;
+        if (x - lastLbl > 22) { g += `<text class="num-lbl" x="${x}" y="18" text-anchor="middle">${o.msgNo}</text>`; lastLbl = x; }
+      }
+      if (o.s.outcome && o.s.outcome.tone === 'giveup' && committed(o, st)) {
+        const x = X(o.t0);
+        g += `<rect x="${Math.min(W - 14, x + 10)}" y="32" width="12" height="12" rx="2" fill="var(--giveup)"/>`;
+      }
+    }
+    const xn = X(tNow);
+    g += `<line x1="${xn}" x2="${xn}" y1="24" y2="80" stroke="var(--accent)" stroke-width="1.5"/>`;
+    const tl = ST.timeline;
+    box.style.setProperty('--pol', polColor());
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="시간 축. 지금 ${Viz.fmt(tNow, 2)}${UNIT}">${g}</svg>
+<p class="axis-note"><span>${mk('fail')} ${md(tl.fail || '실패')}</span><span>${mk('ok')} ${md(tl.ok || '성공')}</span><span><i class="k-adv"></i>${md(tl.advance || '흐른 시간')}</span><span><i class="k-now"></i>지금</span>${cur !== base ? `<span><i class="k-base"></i>${md(base.b.label)}의 메시지 시각</span>` : ''}</p>`;
+  }
+
+  // ---- side: calc box ----
+  function renderCalc(st) {
+    if (!ST.calc) return;
+    const o = cur.steps[st.idx];
+    const last = upTo(st).filter((x) => x.s.calc).pop();
+    const live = !!(o.s.calc) && last === o;
+    let shownN = 0, hot = '';
+    if (last) {
+      const n = last.s.calc.lines.length;
+      shownN = live ? Math.min(n, Math.ceil(clamp01((st.local - LINES[0]) / (LINES[1] - LINES[0])) * n)) : n;
+      if (live && shownN > 0 && st.local < RUN[0]) hot = last.s.calc.lines[shownN - 1].part || '';
+    }
+    const off = cur.b.calcOff;
+    document.querySelectorAll('#rp-formula .tk').forEach((tk) => {
+      const part = tk.dataset.part;
+      tk.classList.toggle('is-hot', !!part && part === hot);
+      tk.classList.toggle('is-off', !!part && off.includes(part));
+    });
+    const ol = $('rp-calc-lines'), hint = $('rp-calc-hint');
+    if (!last) { ol.innerHTML = ''; ol.className = 'calc-lines'; hint.innerHTML = md(ST.calc.empty || ''); return; }
+    ol.className = `calc-lines${live ? '' : ' is-past'}`;
+    const h = last.s.calc.lines.map((ln, i) => `<li class="${live && i >= shownN ? 'is-wait' : ''}${live && ln.part && ln.part === hot && i === shownN - 1 ? ' is-hot' : ''}${ln.total ? ' is-total' : ''}"><code>${esc(ln.code)}</code><span>${ln.note ? md(ln.note) : ''}</span></li>`).join('');
+    if (ol.innerHTML !== h) ol.innerHTML = h;
+    hint.innerHTML = last.s.calc.hint ? md(last.s.calc.hint) : '';
+  }
+
+  // ---- side: state table (rows upserted by key; changed cells glow) ----
+  const prevCells = new Map();
+  const cellHtml = (c) => (c == null ? '' : typeof c === 'string' ? md(c) : `${c.mark ? `${mk(c.mark)} ` : ''}${md(c.text)}`);
+  function renderTable(st) {
+    if (!ST.table) return;
+    const cols = ST.table.columns.length;
+    const rows = new Map();
+    for (const o of upTo(st)) {
+      if (!committed(o, st)) continue;
+      for (const r of o.s.rows || []) {
+        const k = String(r.key);
+        const cells = rows.get(k) || new Array(cols).fill('');
+        r.cells.forEach((c, i) => { if (c !== null) cells[i] = cellHtml(c); });
+        rows.set(k, cells);
+      }
+    }
+    const tb = $('rp-table').tBodies[0];
+    if (!rows.size) {
+      tb.innerHTML = `<tr class="empty"><td colspan="${cols}">${md(ST.table.empty || '아직 바뀐 것이 없어요. 재생 단추나 → 키를 눌러요.')}</td></tr>`;
+      prevCells.clear();
+      return;
+    }
+    if (tb.querySelector('.empty')) tb.innerHTML = '';
+    const list = [...rows.values()];
+    while (tb.rows.length > list.length) tb.deleteRow(-1);
+    const changed = [];
+    list.forEach((cells, ri) => {
+      let tr = tb.rows[ri];
+      if (!tr) { tr = tb.insertRow(); for (let c = 0; c < cols; c++) tr.insertCell(); }
+      cells.forEach((v, ci) => {
+        const k = `${cur.b.id}:${ri}:${ci}`;
+        if (tr.cells[ci].innerHTML !== v) tr.cells[ci].innerHTML = v;
+        if (prevCells.get(k) !== v) { changed.push(tr.cells[ci]); prevCells.set(k, v); }
+      });
+    });
+    if (changed.length) {
+      tb.querySelectorAll('.is-new').forEach((c) => c.classList.remove('is-new'));
+      void tb.offsetWidth;
+      changed.forEach((c) => c.classList.add('is-new'));
+    }
+  }
+
+  function renderOutcome(st) {
+    const box = $('rp-outcome');
+    const o = upTo(st).filter((x) => x.s.outcome && committed(x, st)).pop();
+    box.hidden = !o;
+    if (!o) return;
+    const h = `${mk(o.s.outcome.tone, true)} ${md(o.s.outcome.text)}`;
+    if (box.innerHTML !== h) box.innerHTML = h;
+  }
+
+  function render(st) {
+    renderActors(st); renderWire(st); renderBox(st); renderCaption(st); renderAxis(st); renderCalc(st); renderTable(st); renderOutcome(st);
+  }
+
+  const engine = ReplayEngine.mount({ controls: $('rp-controls'), list: $('rp-scenes'), render });
+
+  function useBranch(i, keep) {
+    cur = COMPILED[i];
+    prevCells.clear();
+    if (ST.table) $('rp-table').tBodies[0].innerHTML = '';
+    const r = document.querySelector(`input[name="rp-branch"][value="${CSS.escape(cur.b.id)}"]`);
+    if (r) r.checked = true;
+    engine.load(cur, keep);
+  }
+  engine.load(cur, 'start');
+
+  document.querySelectorAll('input[name="rp-branch"]').forEach((r) => r.addEventListener('change', () => {
+    if (!r.checked) return;
+    const st = engine.state();
+    const i = COMPILED.findIndex((c) => c.b.id === r.value);
+    useBranch(i, st.pos === 0 ? 'start' : Math.min(st.idx, COMPILED[i].steps.length - 1));
+  }));
+  document.querySelectorAll('.actor[data-actor]').forEach((btn) => btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    document.querySelectorAll('.actor[data-actor]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    btn.setAttribute('aria-expanded', String(open));
+    engine.redraw();
+  }));
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => {
+      const w1 = Math.round($('rp-wire').clientWidth), w2 = Math.round($('rp-axis').clientWidth);
+      let changed = false;
+      if (w1 && w1 !== wireW) { wireW = w1; changed = true; }
+      if (w2 && w2 !== axisW) { axisW = w2; changed = true; }
+      measureCenters();
+      if (changed) engine.redraw();
+    });
+    ro.observe($('rp-wire'));
+    ro.observe($('rp-axis'));
+  }
+  function openFromHash() {
+    const n = Viz.sceneFromHash();
+    if (!n) return;
+    const id = `scene-${n}`;
+    if (cur.scenes.some((s) => s.id === id)) { engine.fromHash(); return; }
+    const owner = BRANCHES.findIndex((b) => b.items.some((it) => it.n === n && it.own));
+    const any = owner >= 0 ? owner : BRANCHES.findIndex((b) => b.items.some((it) => it.n === n));
+    if (any < 0) return;
+    useBranch(any, 'start');
+    engine.fromHash();
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+
+  Viz.addChecks(() => COMPILED.map((c) => ({ name: `갈림길 "${plain(c.b.label)}": 장면 시각이 앞 장면에서 이어져요`, want: [], got: c.gaps })));
+  if (MODEL && typeof MODEL.times === 'function') {
+    Viz.addChecks(() => COMPILED.map((c) => ({
+      name: `갈림길 "${plain(c.b.label)}": 그린 메시지 시각 = MODEL.times`,
+      want: (MODEL.times(c.b.id) || []).map((t) => Math.round(t * 100) / 100),
+      got: c.steps.filter((o) => o.kind === 'msg').map((o) => Math.round(o.t0 * 100) / 100),
+    })));
+  }
+  window.__replay = {
+    engine, compiled: COMPILED,
+    select: (id) => { const i = COMPILED.findIndex((c) => c.b.id === id); if (i >= 0) useBranch(i, 'start'); },
+    branch: () => cur.b.id,
+  };
+})();
+</script>
+</body>
+</html>

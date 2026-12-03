@@ -1,0 +1,129 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "backoff-jitter-compare",
+  "title": "지수 백오프와 지터",
+  "docTitle": "지수 백오프와 지터",
+  "format": "compare",
+  "reason": { "kind": "auto", "text": "맞대어 고를 방식이 있는 개념이라 나란히 비교형으로 보여 줘요." },
+  "definition": "실패한 요청을 다시 보낼 때 기다리는 시간을 점점 늘리고([[backoff]]) 조금씩 흩뜨리는([[jitter]]) 방법이에요.",
+  "learn": [
+    "같은 상황에서 방식마다 성공과 포기가 얼마나 다른지",
+    "[[jitter]]가 서버가 돌아온 뒤의 몰림을 어떻게 줄이는지",
+    "실패가 없는 평소에는 방식 차이가 없다는 것"
+  ],
+  "terms": {
+    "backoff": { "name": "지수 백오프", "def": "실패할 때마다 대기 상한을 두 배로 늘리는 방법이에요. n번째 실패 뒤 상한은 `min(cap, base × 2ⁿ)`이에요." },
+    "jitter": { "name": "지터", "def": "대기 시간에 무작위 값을 섞는 일이에요. 여러 클라이언트가 같은 순간에 다시 몰리지 않게 해요." },
+    "s429": { "name": "429", "def": "너무 많이 보냈다는 응답이에요(RFC 6585 §4). 잠시 뒤 다시 보내야 해요." },
+    "s503": { "name": "503", "def": "서버가 잠시 일을 못 한다는 응답이에요. 멈춤이나 점검 때 와요." },
+    "retry-after": { "name": "Retry-After", "def": "다시 보내기 전에 기다릴 시간을 알려 주는 응답 머리글이에요(RFC 9110 §10.2.3). 적어도 그만큼 기다려요." },
+    "equal-jitter": { "name": "반반 지터", "def": "상한의 절반은 꼭 기다리고, 나머지 절반에서만 무작위로 뽑는 지터예요." }
+  },
+  "recap": {
+    "core": [
+      "고정 간격과 지터 없는 지수 백오프는 모두 같은 순간에 다시 몰려요.",
+      "지터는 다시 보내는 때를 흩뜨려요. 서버 3초 멈춤에서 돌아온 뒤 최대 부하가 200 → 75/초로 줄고, 성공이 80 → 199로 늘어요.",
+      "실패가 없는 평소에는 어느 방식이든 결과가 같아요. 차이는 실패가 몰릴 때 나요."
+    ],
+    "myths": [
+      { "claim": "지수 백오프만 하면 몰림이 풀려요.", "fix": "**모두 같은 간격을 쓰면 파도도 같은 순간에 와요.** 지수 백오프의 부하는 0·1·3초에 200명, 7초에 180명, 15초에 160명으로 솟아요." },
+      { "claim": "지터는 처음부터 부하를 줄여요.", "fix": "**첫 1초에는 오히려 더 두드려요(384/초).** 첫 대기가 0~1초라서 그래요. 차이는 서버가 돌아온 뒤에 나요." }
+    ],
+    "simplified": [
+      "네트워크 지연은 0이에요. 응답이 바로 와요.",
+      "서버 처리량은 초당 40으로 고정이에요. 넘친 요청은 [[s429]], 멈춘 동안은 [[s503]]을 받아요.",
+      "100ms 단위로 70초까지 계산해요. 무작위는 시드 42 한 번의 결과예요.",
+      "모든 클라이언트가 같은 방식을 써요. [[retry-after]](기다릴 시간을 알려 주는 응답 머리글)는 넣지 않았어요."
+    ]
+  },
+  "sources": [
+    { "label": "AWS Architecture Blog, Exponential Backoff And Jitter", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" },
+    { "label": "Amazon Builders' Library, Timeouts, retries, and backoff with jitter", "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" },
+    { "label": "RFC 6585 §4 (429 Too Many Requests)", "url": "https://www.rfc-editor.org/rfc/rfc6585#section-4" },
+    { "label": "RFC 9110 §10.2.3 (Retry-After)", "url": "https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3" }
+  ],
+  "stage": {
+    "title": "두 방식 나란히 재생",
+    "options": [
+      { "key": "fixed", "label": "고정 간격" },
+      { "key": "exp", "label": "지수 백오프" },
+      { "key": "jitter", "label": "지수 백오프 + 지터", "tags": ["jitter"] },
+      { "key": "equal", "label": "반반 지터", "tags": ["jitter"] }
+    ],
+    "lanes": ["fixed", "jitter"],
+    "laneNames": ["왼쪽", "오른쪽"],
+    "situationLabel": "상황",
+    "situation": "outage",
+    "situations": [
+      {
+        "key": "outage", "label": "서버 3초 멈춤",
+        "desc": "200명이 0.5초 안에 보내요. 서버는 처음 3초 동안 멈춰 있고, 그 뒤 처리량은 초당 40이에요.",
+        "scenes": [
+          { "end": 1, "title": "출발: 모두 503", "text": "200명이 0.5초 안에 보내요. 서버가 멈춰 있어서 모두 [[s503]]을 받아요." },
+          { "end": 3, "title": "멈춘 동안 다시 두드림", "text": "멈춘 3초 동안은 어느 방식도 모두 실패해요. 고정 간격은 1초마다 같은 높이로 솟아요." },
+          { "end": 8, "title": "서버가 돌아온 뒤", "text": "3초에 서버가 돌아와요. 처리량은 초당 40이에요. 넘친 요청은 [[s429]]를 받아요." },
+          { "end": null, "title": "남은 사람들", "text": "지수 백오프는 7·15·31·63초에 다시 몰려요. 지터는 낮고 넓게 퍼져요." }
+        ]
+      },
+      {
+        "key": "normal", "label": "평소",
+        "desc": "40명이 2초에 걸쳐 보내요. 처리량은 초당 40이라 넘치지 않아요.",
+        "scenes": [
+          { "end": 2, "title": "40명이 2초에 걸쳐 보내요", "text": "처리량 40/초 안이라 모두 바로 성공해요." },
+          { "end": null, "title": "다시 보낼 일이 없어요", "text": "실패가 없으면 재시도도 없어요. 그래서 어느 방식을 골라도 결과가 같아요." }
+        ]
+      },
+      {
+        "key": "burst", "label": "순간 폭주",
+        "desc": "400명이 0.5초 안에 몰려요. 처리량은 초당 40이에요.",
+        "scenes": [
+          { "end": 1, "title": "400명이 0.5초에 몰려요", "text": "처리량 40/초를 크게 넘어요. 대부분 429를 받아요." },
+          { "end": 8, "title": "다시 두드리는 파도", "text": "고정 간격과 지수 백오프는 모두 같은 순간에 다시 몰려요. 지터는 흩어져요." },
+          { "end": null, "title": "남은 사람들", "text": "고정 간격은 6초 무렵 260명이 포기해요. 지터는 25초 무렵까지 400명이 모두 성공해요." }
+        ]
+      }
+    ],
+    "rangeLabel": "보기 범위",
+    "ranges": [{ "value": 20, "label": "처음 20초" }, { "value": 70, "label": "70초 전체" }],
+    "unit": "초",
+    "playSeconds": 10,
+    "strip": {
+      "caption": "요청 띠 · 한 줄 = 한 사람 ({total}명 가운데 {rows}명)",
+      "first": "1번",
+      "last": "{total}번",
+      "beyond": "{range}초 뒤에도 {n}번 더 보내요. '70초 전체'로 볼 수 있어요."
+    },
+    "series": { "title": "초당 호출 수(부하)", "name": "호출", "capLabel": "용량 {cap}/초", "bandLabel": "서버 멈춤" },
+    "legend": { "ok": "성공", "fail": "실패(다시 보냄)", "giveup": "포기", "band": "서버 멈춘 구간", "now": "지금 시각" },
+    "counters": [
+      { "key": "ok", "mark": "ok", "text": "성공 {n}명" },
+      { "key": "fail", "mark": "fail", "text": "실패한 시도 {n}번" },
+      { "key": "giveup", "mark": "giveup", "text": "포기 {n}명" },
+      { "key": "left", "text": "남은 사람 {n}명" }
+    ],
+    "metricsTitle": "지표 비교",
+    "metricsHint": "70초 계산 전체 기준 · 시드 42",
+    "metrics": [
+      { "key": "served", "name": "성공", "unit": "명", "better": "high" },
+      { "key": "gaveUp", "name": "포기", "unit": "명", "better": "low" },
+      { "key": "calls", "name": "총 호출", "unit": "번", "better": "low", "note": "적을수록 서버가 편해요" },
+      { "key": "peak", "name": "최대 부하", "names": { "outage": "돌아온 뒤 최대 부하" }, "unit": "/초", "better": "low", "note": "가장 붐빈 1초" },
+      { "key": "p50DoneSec", "name": "절반 성공 시각", "unit": "초", "digits": 1, "better": "low", "note": "성공한 사람의 가운데" }
+    ],
+    "diffLabel": "차이만 보기",
+    "verdict": {
+      "line": [
+        { "if": "same", "text": "{sit}: 두 줄이 같은 방식이라 결과도 같아요(성공 {L.served} 대 {R.served})." },
+        { "if": "equal:served,gaveUp,calls,peak", "text": "{sit}: 차이가 없어요. 실패가 없어서 다시 보낼 일이 없어요. 성공({L.served} 대 {R.served})도 총 호출({L.calls} 대 {R.calls})도 같아요." },
+        { "text": "{sit}: 성공 {L.served} 대 {R.served}, {name.peak} {L.peak} 대 {R.peak}/초예요." }
+      ],
+      "notes": [
+        { "if": ["!same", "differ:served"], "text": "{best.served|이/가} {gap.served}명 더 성공해요." },
+        { "if": "situation:outage", "text": "멈춘 3초 동안은 어느 방식도 모두 실패해요." },
+        { "if": ["situation:outage", "tagmore:jitter:peakAll"], "text": "{tag|은/는} 첫 대기가 짧을 수 있어요. 그래서 처음 1초에 더 자주 두드려요({tag.peakAll} 대 {untag.peakAll}/초). 차이는 서버가 돌아온 뒤에 나요." },
+        { "if": ["situation:burst", "!same", "differ:peak"], "text": "이 상황에는 멈춘 구간이 없어요. 그래서 최대 부하는 첫 1초에 나와요." },
+        { "if": ["!same", "!equal:served,gaveUp,calls,peak", "gap:lastDoneSec>5"], "text": "마지막 성공은 {L.lastDoneSec}초 대 {R.lastDoneSec}초예요." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "backoff-jitter-replay",
+  "title": "지수 백오프와 지터",
+  "format": "replay",
+  "reason": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "요청 1 → 503"
+    },
+    {
+      "id": "scene-2",
+      "title": "대기 계산 → 0.44초"
+    },
+    {
+      "id": "scene-3",
+      "title": "요청 2 → 503"
+    },
+    {
+      "id": "scene-4",
+      "title": "대기 계산 → 1.96초"
+    },
+    {
+      "id": "scene-5",
+      "title": "요청 3 → 429 + Retry-After: 2"
+    },
+    {
+      "id": "scene-6",
+      "title": "대기 계산 → 2초"
+    },
+    {
+      "id": "scene-7",
+      "title": "요청 4 → 200 성공"
+    },
+    {
+      "id": "scene-8",
+      "title": "대기 계산 → 1초",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-9",
+      "title": "요청 2 → 503",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-10",
+      "title": "대기 계산 → 2초",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-11",
+      "title": "요청 3 → 429 + Retry-After: 2",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-12",
+      "title": "대기 계산 → 4초",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-13",
+      "title": "요청 4 → 200 성공",
+      "branch": "지터 끄기"
+    },
+    {
+      "id": "scene-14",
+      "title": "요청 4 → 429",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-15",
+      "title": "대기 계산 → 5.12초",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-16",
+      "title": "요청 5 → 429",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-17",
+      "title": "대기 계산 → 9.87초",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-18",
+      "title": "요청 6 → 429",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-19",
+      "title": "대기 계산 → 20.30초",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-20",
+      "title": "요청 7 → 429",
+      "branch": "끝까지 실패하면?"
+    },
+    {
+      "id": "scene-21",
+      "title": "포기: 실패 목록에 넣고 알림",
+      "branch": "끝까지 실패하면?"
+    }
+  ]
+}

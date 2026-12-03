@@ -1,0 +1,28 @@
+{
+  "schema": "learn-viz-src/1",
+  "slug": "sample-concept",
+  "title": "표본 개념",
+  "docTitle": "표본 개념 시험",
+  "format": "replay",
+  "reason": { "kind": "auto", "text": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요." },
+  "definition": "**표본**을 [[retry|다시 보내기]] 전에 `wait` 값만큼 기다리는 방법이에요.",
+  "learn": ["첫째로 알게 되는 것", "둘째로 알게 되는 것", "[[jitter]]가 하는 일"],
+  "terms": {
+    "retry": { "name": "재시도", "def": "실패한 요청을 **다시** 보내는 일이에요." },
+    "jitter": { "name": "지터", "def": "기다리는 시간에 무작위 값을 섞는 일이에요." }
+  },
+  "recap": {
+    "core": ["핵심 하나예요.", "핵심 둘이에요.", "핵심 셋이에요. </script><script>alert(1)</script>"],
+    "myths": [{ "claim": "오해 하나예요.", "fix": "**바로잡은 말**이에요." }],
+    "simplified": ["네트워크 지연은 0으로 봐요."]
+  },
+  "sources": [{ "label": "AWS Architecture Blog", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" }],
+  "stage": {
+    "steps": [
+      { "title": "보내기", "text": "요청을 보내요." },
+      { "title": "실패", "text": "[[retry]]를 준비해요." },
+      { "title": "다시 보내기", "text": "기다린 뒤 다시 보내요.", "covers": [1, 2] },
+      { "title": "지터 끄기", "text": "지터 없이 기다려요.", "branch": "지터 끄기" }
+    ]
+  }
+}

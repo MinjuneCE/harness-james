@@ -1,0 +1,36 @@
+{
+  "schema": "learn-visual/1",
+  "slug": "backoff-anatomy",
+  "title": "지수 백오프와 지터",
+  "format": "anatomy",
+  "reason": "부분과 층이 있는 개념이라 분해도형으로 보여 줘요.",
+  "url": null,
+  "published": null,
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "재시도 한 번 분해도"
+    },
+    {
+      "id": "scene-2",
+      "title": "1층 받은 응답",
+      "covers": [
+        1
+      ]
+    },
+    {
+      "id": "scene-3",
+      "title": "2층 대기 계산식",
+      "covers": [
+        2
+      ]
+    },
+    {
+      "id": "scene-4",
+      "title": "3층 다시 보내는 요청",
+      "covers": [
+        3
+      ]
+    }
+  ]
+}

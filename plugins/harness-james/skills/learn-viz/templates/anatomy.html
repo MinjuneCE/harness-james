@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--@@TITLE@@--></title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@COMMON_CSS@@*/
+/* ④ anatomy: one block on a dashed assembly axis; a slider pulls it apart into numbered layers with flow arrows in the gaps */
+.anat { display: grid; gap: 18px; }
+.anat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.explode { display: grid; grid-template-columns: auto minmax(120px, 260px) auto; align-items: center; gap: 10px; min-width: 0; }
+.explode label { font-weight: 600; font-size: 14px; }
+.explode input { width: 100%; accent-color: var(--accent); margin: 0; }
+.explode .ends { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
+.toggles legend { float: left; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; margin-right: 6px; padding: 0; }
+.toggles label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; min-height: 32px; }
+.toggles input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+.assembly { position: relative; min-height: 80px; }
+.axis { position: absolute; left: 21px; top: -8px; bottom: -8px; width: 0; border-left: 1.5px dashed var(--border); }
+.layer { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--lc, var(--border)); border-radius: var(--r); }
+.layer.off { background: var(--bg); border-style: dashed; border-left-style: solid; }
+.layer.off .layer-body { visibility: hidden; }
+.layer-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px 12px 10px; min-height: 56px; }
+.callout { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--text); color: var(--bg); flex: none; }
+.layer.off .callout { background: var(--muted); }
+.layer-name h2 { font-size: 16px; }
+.layer-name .sub { display: block; font-size: 13px; color: var(--muted); }
+.layer-head .state { font-size: 12px; color: var(--muted); }
+.layer-body { padding: 0 16px 18px 42px; }
+.layer-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.flow { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding-left: 8px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.flow svg { flex: none; color: var(--text); }
+.flow b { color: var(--text); font-weight: 600; }
+.cover { position: absolute; left: 0; right: 0; top: 0; z-index: 9; border-radius: var(--r); background: var(--surface); border: 1.5px solid var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 14px 16px 14px 10px;
+  box-shadow: 0 5px 0 -1px var(--surface), 0 5px 0 0 var(--border), 0 10px 0 -1px var(--surface), 0 10px 0 0 var(--border); }
+.cover .callout { background: var(--accent); color: var(--surface); }
+.cover-text { display: grid; gap: 6px; min-width: 0; }
+.cover h2 { font-size: 16px; }
+.cover p { font-size: 14px; color: var(--muted); }
+.parts { font-family: var(--mono); font-size: 14px; line-height: 2; color: var(--text) !important; overflow-wrap: anywhere; word-break: break-all; }
+.part { padding: 1px 2px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.part-layer { background: color-mix(in srgb, var(--lc) 16%, transparent); box-shadow: inset 0 -3px 0 var(--lc); }
+.part-btn { cursor: pointer; }
+.part-btn:not(.part-layer) { font-weight: 700; padding-inline: 4px; box-shadow: inset 0 -2px 0 var(--muted); }
+.part-btn:hover { box-shadow: inset 0 -3px 0 var(--accent); }
+.part.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.code { font-family: var(--mono); font-size: 13.5px; line-height: 1.7; background: var(--sunk); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln { display: block; min-height: 1.7em; }
+.code .dim { color: var(--muted); }
+.code .warn { font-weight: 700; text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.code strong { font-weight: 700; }
+.code .ln-btn { border: 0; background: transparent; padding: 0 4px; margin: 0 -4px; border-radius: 4px; font: inherit; text-align: left; cursor: pointer; color: inherit; width: calc(100% + 8px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .ln-btn:hover, .code .ln-btn.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.code .ln-hint { font-family: var(--font); font-size: 11px; color: var(--muted); margin-left: 10px; text-decoration: underline; white-space: nowrap; }
+.code .tag { display: inline-block; font-family: var(--font); font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 8px; border-radius: 999px; border: 1px solid var(--accent); line-height: 1.5; }
+.blk-text { font-size: 14px; }
+.notes { display: grid; gap: 8px; font-size: 14px; margin: 0; padding: 0; list-style: none; }
+.notes li { display: grid; grid-template-columns: minmax(4.6em, auto) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.notes code { font-weight: 700; }
+.pick { display: grid; gap: 6px; }
+.pick > span { font-size: 13px; color: var(--muted); }
+.pseg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: fit-content; max-width: 100%; }
+.pseg button { border: 0; background: transparent; padding: 5px 11px; min-height: 32px; cursor: pointer; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pseg button + button { border-left: 1px solid var(--border); }
+.pseg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.pseg button:focus-visible { outline-offset: -3px; }
+
+.formula { font-family: var(--mono); font-size: 15px; line-height: 2.1; display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+.formula .lead-in { margin-right: .5ch; color: var(--muted); }
+.formula .tok { white-space: pre; border-radius: 4px; }
+.formula button.tok { border: 0; padding: 2px 3px; font: inherit; cursor: pointer; background: var(--sunk); box-shadow: inset 0 -2px 0 var(--border); color: inherit; transition: background-color .2s var(--ease), color .2s var(--ease); }
+.formula button.tok:hover { box-shadow: inset 0 -2px 0 var(--accent); }
+.formula .tok.on { background: var(--accent); color: var(--surface); box-shadow: none; }
+.piece-note { position: relative; margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: var(--sunk); border: 1px solid var(--border); font-size: 14px; }
+.piece-note::before { content: ""; position: absolute; top: -7px; left: var(--px, 24px); width: 12px; height: 12px; background: var(--sunk); border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: rotate(45deg); transition: left .3s var(--ease); }
+.piece-note b { display: block; font-size: 13px; margin-bottom: 2px; }
+.piece-note .g { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.cover .piece-note { color: var(--text); }
+.readout { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.readout li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+.readout li.has-btn { padding: 0; }
+.readout .ro-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; font-size: 14px; }
+.readout .ro-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.readout code { overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.readout .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.readout li.res { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 8px; }
+.readout li.res .v { font-size: 17px; }
+
+.chart-box { display: grid; gap: 4px; min-width: 0; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.chart-head h3 { font-size: 14px; }
+.btn-sm { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+.chart-legend { font-size: 12px; }
+.chart-legend i { display: inline-block; flex: none; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart text.lbl, .chart .lbl text { fill: var(--text); font-weight: 600; }
+.chart .grid { stroke: var(--grid); }
+.chart [data-focus] { transition: opacity .3s var(--ease); }
+.chart [data-focus].dim { opacity: .14; }
+.chart [data-focus-label] { opacity: 0; transition: opacity .3s var(--ease); }
+.chart [data-focus-label].lit { opacity: 1; }
+.chart [data-set] { cursor: pointer; }
+.chart-foot { font-size: 12px; color: var(--muted); }
+
+.demo { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 10px; background: var(--sunk); min-width: 0; }
+.demo h3 { font-size: 14px; }
+.demo-lead { font-size: 13px; color: var(--muted); }
+.demo-stage { display: grid; grid-template-columns: 82px minmax(0, 1fr) 118px; align-items: stretch; min-height: 140px; }
+.party { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px; font-size: 12px; display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.party b { font-size: 12.5px; }
+.party > span { color: var(--muted); }
+.ledger { font-family: var(--mono); font-size: 11px; display: grid; gap: 2px; min-height: 2.6em; }
+.ledger .row { padding: 1px 4px; border-radius: 3px; background: var(--sunk); overflow-wrap: anywhere; transition: background-color .3s var(--ease); }
+.ledger .row.flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.count { font-size: 12px; color: var(--text) !important; }
+.count .num { font-size: 18px; font-weight: 700; }
+.count.bad .num { text-decoration: underline wavy var(--fail); text-underline-offset: 4px; }
+.track { position: relative; min-width: 0; overflow: hidden; }
+.track::before, .track::after { content: ""; position: absolute; left: 6px; right: 6px; border-top: 1.5px dashed var(--border); }
+.track::before { top: 34%; }
+.track::after { top: 70%; }
+.env { position: absolute; left: 4px; top: calc(34% - 12px); height: 24px; max-width: calc(100% - 8px); padding: 0 8px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--text); font-size: 11px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: transform .5s var(--ease), opacity .3s var(--ease); }
+.env.lane-b { top: calc(70% - 12px); border-color: var(--muted); }
+.env.ok { border-color: var(--ok); }
+.env.fail { border-color: var(--fail); }
+.demo-out { font-size: 13px; min-height: 2.8em; }
+.demo-out .say { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
+.demo-ctrl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.demo-switch { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.demo-switch input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+@media (max-width: 900px) {
+  .layer-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .explode { grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  .explode .ends { display: none; }
+  .layer-body { padding: 0 12px 16px 12px; }
+  .axis { display: none; }
+  .formula { font-size: 14px; }
+  .code { font-size: 12px; }
+  .demo-stage { grid-template-columns: 74px minmax(0, 1fr) 100px; }
+  .party { padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .env, .piece-note::before, .formula button.tok, .chart [data-focus], .chart [data-focus-label] { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="viz-root">
+<!--@@FRAME_TOP@@-->
+<main id="viz-stage" class="stage">
+<!--@@STAGE@@-->
+</main>
+<!--@@FRAME_BOTTOM@@-->
+</div>
+<script type="application/json" id="viz-data">/*@@DATA@@*/</script>
+<script type="application/json" id="viz-scenes">/*@@SCENES@@*/</script>
+<script>
+/*@@MODEL@@*/
+</script>
+<script>
+/*@@COMMON_JS@@*/
+(() => {
+  const S = DATA.stage;
+  const $ = (id) => document.getElementById(id);
+  const root = $('scene-1');
+  const asm = $('anat-assembly');
+  const cover = $('anat-cover');
+  const slider = $('anat-explode');
+  const toggleBtn = $('anat-toggle');
+  const layers = [...asm.querySelectorAll('.layer')];
+  const flows = layers.map((_, i) => asm.querySelector(`[data-flow="${i}"]`));
+  const N = layers.length;
+  const VAR_RE = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const easeOut = (x) => 1 - (1 - x) ** 3;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const has = (fn) => !!(MODEL && typeof MODEL[fn] === 'function');
+
+  const st = { ...(S.vars || {}), piece: null };
+  let E = typeof S.explode === 'number' ? S.explode : 1;
+  const shown = layers.map(() => true);
+  let noteHost = null;
+  let derived = {};
+
+  const view = () => {
+    const o = {};
+    for (const k of Object.keys(st)) o[k] = Array.isArray(st[k]) ? st[k].slice() : st[k];
+    return o;
+  };
+  const valOf = (n) => (Object.hasOwn(derived, n) ? derived[n] : st[n]);
+  const show = (v) => (v == null ? '…' : String(v));
+  const withVars = (html) => html.replace(VAR_RE, (_, n) => `<span class="var" data-var="${n}">${Viz.esc(show(valOf(n)))}</span>`);
+  const mdv = (t) => withVars(Viz.md(t));
+  const truthy = (v) => !(v === 0 || v === false || v == null || v === '' || v === '0');
+  const condOk = (c) => {
+    const i = c.indexOf('=');
+    if (i < 0) return truthy(valOf(c));
+    return c.slice(i + 1).split('|').includes(String(valOf(c.slice(0, i))));
+  };
+  const visibleByCond = (el) => (!el.dataset.when || condOk(el.dataset.when)) && (!el.dataset.unless || !condOk(el.dataset.unless));
+
+  function computeVars() {
+    derived = {};
+    if (!has('vars')) return;
+    const out = MODEL.vars(view());
+    if (out && typeof out === 'object') derived = out;
+  }
+
+  function hostOf(el) {
+    const h = el.closest('[data-note-host]');
+    return h ? h.dataset.noteHost : null;
+  }
+  function lit() {
+    if (!st.piece) return [];
+    const p = (S.pieces || {})[st.piece] || {};
+    return [st.piece, ...(p.also || [])];
+  }
+
+  function renderPieces() {
+    const on = lit();
+    for (const el of root.querySelectorAll('[data-piece]')) {
+      el.classList.toggle('on', on.includes(el.dataset.piece));
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(el.dataset.piece === st.piece));
+    }
+    for (const box of root.querySelectorAll('.piece-note')) {
+      const host = box.dataset.note;
+      const p = st.piece && host === noteHost ? (S.pieces || {})[st.piece] : null;
+      if (p) {
+        box.hidden = false;
+        box.innerHTML = `<b>${mdv(p.name)}</b><span>${mdv(p.text)}</span>${p.chart ? `<span class="g">${mdv(p.chart)}</span>` : ''}`;
+        const src = root.querySelector(`[data-note-host="${host}"] [data-piece="${st.piece}"]`);
+        if (src) {
+          const nb = box.getBoundingClientRect();
+          const r = src.getBoundingClientRect();
+          if (nb.width) box.style.setProperty('--px', `${Math.round(clamp(r.left - nb.left + Math.min(r.width, 160) / 2 - 6, 12, nb.width - 24))}px`);
+        }
+      } else if (box.dataset.intro) {
+        box.hidden = false;
+        const blk = S.layers[Number(host.slice(1).split('-')[0])].blocks[Number(host.split('-')[1])];
+        box.innerHTML = `<b>조각을 눌러 봐요</b><span>${mdv(blk.intro)}</span>`;
+        box.style.setProperty('--px', '24px');
+      } else {
+        box.hidden = true;
+        box.textContent = '';
+      }
+    }
+  }
+
+  function renderReadouts() {
+    for (const ol of root.querySelectorAll('[data-readout]')) {
+      if (!has('readout')) { ol.innerHTML = ''; continue; }
+      const out = MODEL.readout(view()) || {};
+      const on = lit();
+      const rows = (out.rows || []).map((r) => {
+        const inner = `<code>${Viz.esc(r.code)}</code><span class="v">${Viz.esc(show(r.value))}</span>`;
+        if (!r.piece) return `<li>${inner}</li>`;
+        return `<li class="has-btn${on.includes(r.piece) ? ' on' : ''}"><button type="button" class="ro-btn" data-row-piece="${Viz.esc(r.piece)}">${inner}</button></li>`;
+      });
+      if (out.total) rows.push(`<li class="res"><span>${mdv(out.total.text)}</span><span class="v">${Viz.esc(show(out.total.value))}</span></li>`);
+      ol.innerHTML = rows.join('');
+    }
+  }
+
+  const attrStr = (attrs) => Object.entries(attrs || {}).filter(([, v]) => v != null && v !== false)
+    .map(([k, v]) => ` ${k}="${Viz.esc(String(v))}"`).join('');
+  const svgKit = (key, W, H) => ({
+    key, W, H, esc: Viz.esc, fmt: Viz.fmt,
+    el: (tag, attrs, inner = '') => `<${tag}${attrStr(attrs)}>${inner}</${tag}>`,
+    linear: (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0),
+  });
+  const SW = {
+    line: (c) => `<i style="width:18px;border-top:2px solid ${c}"></i>`,
+    dash: (c) => `<i style="width:18px;border-top:2px dashed ${c}"></i>`,
+    thick: (c) => `<i style="width:18px;border-top:3px solid ${c}"></i>`,
+    band: (c) => `<i style="width:12px;height:10px;background:${c};opacity:.35"></i>`,
+    dot: (c) => `<i style="width:9px;height:9px;border-radius:50%;background:${c}"></i>`,
+    ring: (c) => `<i style="width:9px;height:9px;border-radius:50%;border:2px solid ${c}"></i>`,
+  };
+  const safeColor = (c) => (/^(var\(--[a-z0-9-]+\)|#[0-9a-fA-F]{3,8})$/.test(String(c)) ? c : 'var(--muted)');
+  const chartW = new Map();
+  function renderCharts() {
+    for (const box of root.querySelectorAll('[data-chart]')) {
+      if (!has('chart')) { box.innerHTML = ''; continue; }
+      const W = Math.max(260, Math.round(box.clientWidth));
+      chartW.set(box, W);
+      const H = Number(box.dataset.height) || (W < 420 ? 250 : 290);
+      const [li, bj] = box.dataset.chart.split('-').map(Number);
+      const blk = S.layers[li].blocks[bj];
+      let out = MODEL.chart(svgKit(box.dataset.key, W, H), view());
+      if (typeof out === 'string') out = { svg: out };
+      out = out || { svg: '' };
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${Viz.esc(blk.title)}">${out.svg || ''}</svg>`;
+      const ids = new Set([...box.querySelectorAll('[data-focus]')].flatMap((el) => el.getAttribute('data-focus').split(/\s+/)));
+      const on = st.piece && ids.has(st.piece) ? st.piece : null;
+      for (const el of box.querySelectorAll('[data-focus]')) el.classList.toggle('dim', !!on && !el.getAttribute('data-focus').split(/\s+/).includes(on));
+      for (const el of box.querySelectorAll('[data-focus-label]')) el.classList.toggle('lit', !!on && el.getAttribute('data-focus-label').split(/\s+/).includes(on));
+      const leg = root.querySelector(`[data-legend="${box.dataset.chart}"]`);
+      if (leg) leg.innerHTML = (out.legend || []).map((x) => `<span>${(SW[x.kind] || SW.line)(safeColor(x.color))}${Viz.esc(x.label)}</span>`).join('');
+    }
+  }
+
+  function refresh() {
+    computeVars();
+    for (const el of root.querySelectorAll('[data-var]')) el.textContent = show(valOf(el.dataset.var));
+    for (const el of root.querySelectorAll('[data-when],[data-unless]')) el.hidden = !visibleByCond(el);
+    for (const b of root.querySelectorAll('[data-choice]')) b.setAttribute('aria-pressed', String(JSON.stringify(st[b.dataset.choice]) === b.dataset.value));
+    for (const c of root.querySelectorAll('[data-switch]')) c.checked = !!st[c.dataset.switch];
+    renderReadouts();
+    renderCharts();
+    renderPieces();
+    layout();
+  }
+
+  function selectPiece(id, el, force) {
+    let host = el ? hostOf(el) : null;
+    if (!host) {
+      const scope = (el && el.closest('.layer')) || root;
+      const src = scope.querySelector(`[data-note-host] [data-piece="${id}"]`) || root.querySelector(`[data-note-host] [data-piece="${id}"]`);
+      if (src) host = hostOf(src);
+    }
+    if (!force && st.piece === id && (host === noteHost || !host)) { st.piece = null; noteHost = null; }
+    else { st.piece = id; if (host) noteHost = host; else if (!noteHost) noteHost = null; }
+    refresh();
+  }
+
+  const GAP = 64;
+  const STACK = 7;
+  function layout() {
+    const e = E;
+    const reveal = easeOut(clamp((e - 0.12) / 0.88));
+    let y = 0;
+    layers.forEach((L, i) => {
+      const head = L.querySelector('.layer-head');
+      const body = L.querySelector('.layer-body');
+      const hh = head.offsetHeight;
+      const bh = shown[i] ? body.offsetHeight : 0;
+      const h = hh + bh * reveal;
+      L.style.top = `${Math.round(y)}px`;
+      L.style.height = `${Math.round(h)}px`;
+      L.style.zIndex = String(N - i);
+      L.style.visibility = e < 0.1 ? 'hidden' : '';
+      body.style.visibility = reveal > 0.02 && shown[i] ? '' : 'hidden';
+      L.classList.toggle('off', !shown[i]);
+      L.querySelector('[data-state]').textContent = shown[i] ? '' : asm.dataset.off;
+      L.inert = e < 0.15;
+      if (i < N - 1) {
+        const f = flows[i];
+        const fh = f ? f.offsetHeight : 0;
+        const gap = Math.max(GAP, fh + 20);
+        if (f) {
+          f.style.top = `${Math.round(y + h + (gap - fh) / 2)}px`;
+          f.style.opacity = String(clamp((e - 0.55) / 0.45));
+          f.style.visibility = e < 0.55 ? 'hidden' : '';
+        }
+        y += lerp(STACK, h + gap * clamp((e - 0.35) / 0.65), easeOut(clamp(e / 0.35)));
+      } else y += h;
+    });
+    const stackH = layers[0].querySelector('.layer-head').offsetHeight + STACK * (N - 1);
+    cover.style.minHeight = `${stackH}px`;
+    cover.style.opacity = String(1 - clamp(e / 0.2));
+    cover.style.visibility = e > 0.2 ? 'hidden' : '';
+    cover.inert = e > 0.2;
+    const ch = e > 0.2 ? 0 : cover.offsetHeight + 10;
+    asm.style.height = `${Math.round(Math.max(y, ch))}px`;
+    slider.value = String(Math.round(e * 100));
+    slider.setAttribute('aria-valuetext', e < 0.05 ? '조립(한 덩어리)' : e > 0.95 ? `분해(${N}층)` : '벌어지는 중');
+    toggleBtn.textContent = e > 0.5 ? toggleBtn.dataset.assemble : toggleBtn.dataset.disassemble;
+  }
+
+  let anim = 0;
+  function animateTo(target) {
+    cancelAnimationFrame(anim);
+    if (Viz.reduced()) { E = target; layout(); return; }
+    const from = E;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = clamp((now - t0) / 550);
+      E = lerp(from, target, easeOut(k));
+      layout();
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  // demo boxes: two parties, envelopes moving along two lanes, a ledger, a counter and an outcome line
+  const runs = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, Viz.reduced() ? 0 : ms));
+  const mark = (tone) => (tone ? `<span class="mk mk-${tone === 'ok' ? 'ok' : 'fail'}" aria-hidden="true"></span>` : '');
+  function demoReset(box, text) {
+    runs.set(box, (runs.get(box) || 0) + 1);
+    box.querySelector('[data-track]').innerHTML = '';
+    box.querySelector('[data-ledger]').innerHTML = '';
+    const c = box.querySelector('[data-count]');
+    if (c) { c.querySelector('.num').textContent = '0'; c.classList.remove('bad'); }
+    if (text != null) box.querySelector('[data-out]').innerHTML = mdv(text);
+  }
+  async function runDemo(box) {
+    const [li, bj] = box.dataset.demo.split('-').map(Number);
+    const D = S.layers[li].blocks[bj];
+    demoReset(box, null);
+    const run = runs.get(box);
+    const alive = () => runs.get(box) === run;
+    const steps = D.switch && st[D.switch.var] ? D.altSteps : D.steps;
+    const track = box.querySelector('[data-track]');
+    const ledger = box.querySelector('[data-ledger]');
+    const count = box.querySelector('[data-count]');
+    const out = box.querySelector('[data-out]');
+    out.textContent = '';
+    for (const s of steps) {
+      if (!alive()) return;
+      if (s.move) {
+        const env = document.createElement('span');
+        env.className = `env${s.move === 'left' ? ' lane-b' : ''}${s.tone ? ` ${s.tone}` : ''}${s.lost ? ' fail' : ''}`;
+        env.innerHTML = `${mark(s.lost ? 'fail' : s.tone)}${mdv(s.label)}`;
+        env.style.transition = 'none';
+        track.appendChild(env);
+        const far = Math.max(0, track.clientWidth - env.offsetWidth - 8);
+        const from = s.move === 'right' ? 0 : far;
+        const to = s.lost ? far * 0.45 : s.move === 'right' ? far : 0;
+        env.style.transform = `translateX(${from}px)`;
+        void env.offsetWidth;
+        env.style.transition = '';
+        env.style.opacity = '1';
+        await sleep(60);
+        if (!alive()) return;
+        env.style.transform = `translateX(${to}px)`;
+        await sleep(520);
+        if (!alive()) return;
+        if (s.lost || s.move === 'right') env.style.opacity = '0';
+      }
+      if (s.ledger) {
+        for (const r of ledger.querySelectorAll('.row')) r.classList.remove('flash');
+        const row = document.createElement('div');
+        row.className = 'row flash';
+        row.innerHTML = mdv(s.ledger);
+        ledger.appendChild(row);
+      }
+      if (s.flash) for (const r of ledger.querySelectorAll('.row')) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+      if (count && s.count != null) {
+        count.querySelector('.num').textContent = String(s.count);
+        const lim = D.counter.warnAbove;
+        count.classList.toggle('bad', lim != null && s.count > lim);
+      }
+      if (s.say) out.innerHTML = s.sayTone ? `<span class="say">${mark(s.sayTone)}${mdv(s.say)}</span>` : mdv(s.say);
+      await sleep(s.pause != null ? s.pause : 320);
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const t = e.target;
+    const piece = t.closest('[data-piece]');
+    if (piece && root.contains(piece) && !piece.closest('svg')) {
+      selectPiece(piece.dataset.piece, piece, false);
+      const act = piece.dataset.action;
+      if (act === 'demo') { const d = piece.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); }
+      return;
+    }
+    const act = t.closest('[data-action="demo"]');
+    if (act) { const d = act.closest('.layer').querySelector('[data-demo]'); if (d) runDemo(d); return; }
+    const row = t.closest('[data-row-piece]');
+    if (row) { selectPiece(row.dataset.rowPiece, row, true); return; }
+    const ch = t.closest('[data-choice]');
+    if (ch) { st[ch.dataset.choice] = JSON.parse(ch.dataset.value); refresh(); return; }
+    const set = t.closest('[data-set]');
+    if (set) {
+      for (const pair of set.getAttribute('data-set').split(/[;,]\s*/)) {
+        const i = pair.indexOf('=');
+        if (i < 1) continue;
+        const raw = pair.slice(i + 1);
+        st[pair.slice(0, i)] = raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
+      }
+      refresh();
+      return;
+    }
+    const a = t.closest('[data-act]');
+    if (a && has('act')) { Object.assign(st, MODEL.act(a.dataset.act, view()) || {}); refresh(); return; }
+    const play = t.closest('[data-play]');
+    if (play) runDemo(play.closest('[data-demo]'));
+  });
+  root.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[role="button"][data-piece]')) { e.preventDefault(); t.click(); }
+  });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches('[data-show]')) { shown[Number(t.dataset.show)] = t.checked; layout(); return; }
+    if (t.matches('[data-switch]')) {
+      const box = t.closest('[data-demo]');
+      const [li, bj] = box.dataset.demo.split('-').map(Number);
+      const D = S.layers[li].blocks[bj];
+      st[t.dataset.switch] = t.checked;
+      demoReset(box, t.checked ? D.switch.onText || D.idle : D.switch.offText || D.idle);
+      refresh();
+    }
+  });
+  root.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest('.chart [data-tip]');
+    if (el) Viz.chartTip.show(Viz.esc(el.getAttribute('data-tip')).replace(/\n/g, '<br>'), e.clientX, e.clientY);
+    else Viz.chartTip.hide();
+  });
+  root.addEventListener('pointerleave', () => Viz.chartTip.hide());
+  slider.addEventListener('input', () => { cancelAnimationFrame(anim); E = Number(slider.value) / 100; layout(); });
+  toggleBtn.addEventListener('click', () => animateTo(E > 0.5 ? 0 : 1));
+
+  function openHash() {
+    const n = Viz.sceneFromHash();
+    if (!n || n === 1) return;
+    const el = $(`scene-${n}`);
+    if (!el) return;
+    if (el.closest('.layer') || el.classList.contains('layer')) { cancelAnimationFrame(anim); E = 1; }
+    if (el.dataset.piece) selectPiece(el.dataset.piece, el, true);
+    else refresh();
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+  }
+  window.addEventListener('hashchange', openHash);
+
+  refresh();
+  openHash();
+  let pending = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      let redraw = false;
+      for (const box of root.querySelectorAll('[data-chart]')) if (chartW.get(box) !== Math.max(260, Math.round(box.clientWidth))) redraw = true;
+      if (redraw) { renderCharts(); renderPieces(); }
+      layout();
+    });
+  });
+  for (const L of layers) { ro.observe(L.querySelector('.layer-head')); ro.observe(L.querySelector('.layer-body')); }
+  for (const f of flows) if (f) ro.observe(f);
+  ro.observe(cover);
+  ro.observe(asm);
+
+  Viz.addChecks(() => {
+    const rows = [];
+    const seen = new Set();
+    for (const el of root.querySelectorAll('[data-var]')) {
+      const n = el.dataset.var;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      rows.push({ name: `그린 값 {{${n}}}`, want: show(valOf(n)), got: el.textContent });
+    }
+    rows.push({ name: '그린 층 수', want: S.layers.length, got: layers.length });
+    return rows;
+  });
+})();
+</script>
+</body>
+</html>
