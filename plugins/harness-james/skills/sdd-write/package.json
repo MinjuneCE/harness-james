@@ -1,0 +1,8 @@
+{
+  "name": "sdd-write",
+  "private": true,
+  "type": "module",
+  "description": "spec-kit 기능 폴더(spec·plan·tasks)의 형식과 번호 잇기 검사기. 외부 패키지 의존성 없음",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/" }
+}

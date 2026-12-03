@@ -1,6 +1,6 @@
 ---
 name: spec-kit
-description: GitHub spec-kit 형식의 스펙 문서(SDD) 폴더를 프로젝트에 놓고 쓰는 법. 고정 커밋의 원본 템플릿(spec·plan·tasks·checklist·constitution)을 프로젝트의 .specify/templates/에 복사하고, 기능 폴더 specs/NNN-이름/을 spec.md·plan.md와 결정 기록 decisions.md("반영한 결정" 머리 줄 포함)로 시작한다. 새 프로젝트나 레포에 스펙 문서 구조를 처음 만들 때, 새 기능 스펙 폴더를 열 때, 사용자가 spec-kit·SDD·스펙 템플릿·기능 스펙 폴더를 요청할 때 쓴다. spec-kit CLI(specify)와 /speckit.* 명령은 들어 있지 않고, 템플릿 판 올리기나 스펙 본문 작성은 하지 않는다. 결정 기록의 쓰기와 검사는 같은 플러그인의 decision-log 스킬 몫이다.
+description: GitHub spec-kit 형식의 스펙 문서(SDD) 폴더를 프로젝트에 놓고 쓰는 법. 고정 커밋의 원본 템플릿(spec·plan·tasks·checklist·constitution)을 프로젝트의 .specify/templates/에 복사하고, 기능 폴더 specs/NNN-이름/을 spec.md·plan.md와 결정 기록 decisions.md("반영한 결정" 머리 줄 포함)로 시작한다. 새 프로젝트나 레포에 스펙 문서 구조를 처음 만들 때, 새 기능 스펙 폴더를 열 때, 사용자가 spec-kit·SDD·스펙 템플릿·기능 스펙 폴더를 요청할 때 쓴다. spec-kit CLI(specify)와 /speckit.* 명령은 들어 있지 않고, 템플릿 판 올리기나 스펙 본문 작성은 하지 않는다(본문 쓰기는 같은 플러그인의 sdd-write 스킬 몫). 결정 기록의 쓰기와 검사는 같은 플러그인의 decision-log 스킬 몫이다.
 argument-hint: "init <스펙 루트> | feature <스펙 루트> <짧은 이름> [--no-decisions]"
 allowed-tools: Read(/${CLAUDE_SKILL_DIR}/**) Bash(node ${CLAUDE_SKILL_DIR}/bin/spec-kit.mjs *)
 ---
@@ -63,3 +63,7 @@ node ${CLAUDE_SKILL_DIR}/bin/spec-kit.mjs feature <스펙 루트> <짧은 이름
 - `feature`로 연 폴더의 spec.md·plan.md 제목 바로 아래에는 `**반영한 결정**: 없음 ([decisions.md](decisions.md))` 줄이 들어간다. 원본 템플릿에는 없는 줄이라 폴더를 만들 때만 더한다.
 - decisions.md는 decision-log 스킬의 양식을 그 기능 이름으로 채운 것이다. 결정을 적고 머리 줄을 올리고 검사하는 법은 decision-log 스킬에 있다.
 - 결정 기록 없이 원본 그대로 쓰려면 `--no-decisions`다.
+
+## 본문 쓰기
+
+연 폴더의 spec·plan·tasks 본문을 단계별로 쓰는 기준과 형식·번호 잇기 검사기(sdd-check)는 같은 플러그인의 sdd-write 스킬에 있다.
