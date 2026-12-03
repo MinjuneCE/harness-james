@@ -1,0 +1,466 @@
+{
+  "about": "한국어 STE 예문 모음. 좋은 문장과 나쁜 문장으로 ste-check의 수치와 판정을 맞춘다. expect는 그 규칙에서 가장 높은 판정(PASS·WARN·FAIL)이다. clean이 true면 어떤 규칙에도 걸리지 않아야 한다. test/examples.test.mjs가 이 파일을 그대로 시험한다.",
+  "examples": [
+    {
+      "id": "K1-bad-and",
+      "text": "요청 및 응답을 기록한다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "요청과 응답을 기록한다."
+    },
+    {
+      "id": "K1-bad-perform",
+      "text": "서버가 재시도를 수행한다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "서버가 다시 보낸다."
+    },
+    {
+      "id": "K1-bad-utilize",
+      "text": "캐시를 활용하면 응답이 빨라진다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "캐시를 쓰면 응답이 빨라진다."
+    },
+    {
+      "id": "K1-bad-relevant",
+      "text": "해당 주문을 취소한다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "그 주문을 취소한다."
+    },
+    {
+      "id": "K1-bad-same",
+      "text": "두 값이 동일하면 멈춘다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "두 값이 같으면 멈춘다."
+    },
+    {
+      "id": "K1-bad-exist",
+      "text": "토큰이 존재하지 않으면 로그인 화면으로 보낸다.",
+      "expect": {
+        "K1": "FAIL"
+      },
+      "fix": "토큰이 없으면 로그인 화면으로 보낸다."
+    },
+    {
+      "id": "K1-bad-take-time",
+      "text": "한 번 보내는 데 2초가 소요된다.",
+      "expect": {
+        "K1": "FAIL",
+        "K4": "FAIL"
+      },
+      "fix": "한 번 보내는 데 2초가 걸린다."
+    },
+    {
+      "id": "K1-warn-use",
+      "text": "이 값을 사용하면 기다리는 시간이 줄어든다.",
+      "expect": {
+        "K1": "WARN"
+      },
+      "fix": "이 값을 쓰면 기다리는 시간이 줄어든다."
+    },
+    {
+      "id": "K1-warn-case",
+      "text": "서버가 바쁜 경우 요청을 버린다.",
+      "expect": {
+        "K1": "WARN"
+      },
+      "fix": "서버가 바쁘면 요청을 버린다."
+    },
+    {
+      "id": "K1-warn-possible",
+      "text": "같은 요청을 세 번까지 보내는 것이 가능하다.",
+      "expect": {
+        "K1": "WARN"
+      },
+      "fix": "같은 요청을 세 번까지 보낼 수 있다."
+    },
+    {
+      "id": "K1-ok-user",
+      "text": "사용자가 단추를 누르면 요청을 보낸다.",
+      "clean": true
+    },
+    {
+      "id": "K1-warn-synonym",
+      "text": "요청이 실패하면 리퀘스트를 다시 보낸다.",
+      "expect": {
+        "K1": "WARN"
+      },
+      "fix": "요청이 실패하면 요청을 다시 보낸다."
+    },
+    {
+      "id": "K2-bad-latin",
+      "text": "서버는 JWT를 확인한다.",
+      "expect": {
+        "K2": "FAIL"
+      },
+      "fix": "서버는 JWT(서명한 로그인 증표)를 확인한다."
+    },
+    {
+      "id": "K2-ok-paren",
+      "text": "서버는 JWT(서명한 로그인 증표)를 확인한다. 그다음 JWT의 만료 시각을 본다.",
+      "clean": true
+    },
+    {
+      "id": "K2-ok-define",
+      "text": "JWT는 서버가 서명한 로그인 증표다. 서버는 요청마다 JWT를 확인한다.",
+      "clean": true
+    },
+    {
+      "id": "K2-ok-korean-first",
+      "text": "지수 백오프(exponential backoff)는 다시 보낼 때마다 기다리는 시간을 늘리는 방법이다.",
+      "clean": true
+    },
+    {
+      "id": "K2-bad-number-term",
+      "text": "서버가 429를 주면 1초 기다린다.",
+      "opts": {
+        "terms": [
+          "429"
+        ]
+      },
+      "expect": {
+        "K2": "FAIL"
+      },
+      "fix": "서버가 429(요청이 너무 많다는 응답)를 주면 1초 기다린다."
+    },
+    {
+      "id": "K2-ok-number-term",
+      "text": "서버가 429(요청이 너무 많다는 응답)를 주면 1초 기다린다.",
+      "opts": {
+        "terms": [
+          "429"
+        ]
+      },
+      "clean": true
+    },
+    {
+      "id": "K2-ok-unit",
+      "text": "첫 대기는 500ms다.",
+      "clean": true
+    },
+    {
+      "id": "K3-ok-explain-17",
+      "text": "클라이언트가 실패한 요청을 다시 보낼 때마다 기다리는 시간을 앞의 두 배로 늘려서 서버가 숨 돌릴 틈을 준다.",
+      "expect": {
+        "K3": "PASS"
+      }
+    },
+    {
+      "id": "K3-warn-explain-19",
+      "text": "많은 클라이언트가 같은 순간에 실패한 요청을 다시 보내면 서버는 밀려드는 요청을 받아 내지 못하고 더 많은 요청을 실패로 돌려준다.",
+      "expect": {
+        "K3": "WARN"
+      }
+    },
+    {
+      "id": "K3-bad-explain-23",
+      "text": "우리 서버가 외부 지도 API에 보낸 요청이 실패하면 우리 서버는 정해 둔 횟수를 넘기기 전까지 기다리는 시간을 늘리면서 같은 요청을 몇 번 더 보내고 그래도 실패하면 담당 팀에 알린다.",
+      "expect": {
+        "K3": "FAIL"
+      }
+    },
+    {
+      "id": "K3-ok-proc-13",
+      "text": "1. 실패한 요청을 다시 보내기 전에 기다릴 시간을 앞의 두 배로 정한다.",
+      "expect": {
+        "K3": "PASS"
+      }
+    },
+    {
+      "id": "K3-warn-proc-15",
+      "text": "1. 서버가 다시 실패하면 앞에서 기다린 시간을 두 배로 늘리고 그 시간만큼 기다린 뒤 다시 보낸다.",
+      "expect": {
+        "K3": "WARN"
+      }
+    },
+    {
+      "id": "K3-bad-proc-18",
+      "text": "1. 서버가 다시 실패하면 앞에서 기다린 시간을 두 배로 늘리고 그 시간에 작은 무작위 값을 더한 만큼 기다린 뒤 같은 요청을 다시 보낸다.",
+      "expect": {
+        "K3": "FAIL"
+      }
+    },
+    {
+      "id": "K3-warn-long-gloss",
+      "text": "서버는 429(서버가 짧은 시간에 너무 많은 요청을 받아서 잠시 더 받지 않겠다는 뜻의 응답)를 준다.",
+      "opts": {
+        "terms": [
+          "429"
+        ]
+      },
+      "expect": {
+        "K3": "WARN"
+      }
+    },
+    {
+      "id": "K4-bad-doeda",
+      "text": "주문은 매일 밤 정리된다.",
+      "expect": {
+        "K4": "FAIL"
+      },
+      "fix": "배치 작업이 매일 밤 주문을 정리한다."
+    },
+    {
+      "id": "K4-bad-double",
+      "text": "결과는 화면에 표시되어진다.",
+      "expect": {
+        "K4": "FAIL"
+      },
+      "fix": "화면이 결과를 보인다."
+    },
+    {
+      "id": "K4-bad-batda",
+      "text": "고객은 취소 안내를 전달받는다.",
+      "expect": {
+        "K4": "FAIL"
+      },
+      "fix": "서버가 고객에게 취소 안내를 보낸다."
+    },
+    {
+      "id": "K4-warn-eojida",
+      "text": "토큰은 로그인할 때 만들어진다.",
+      "expect": {
+        "K4": "WARN"
+      },
+      "fix": "서버는 로그인할 때 토큰을 만든다."
+    },
+    {
+      "id": "K4-warn-suffix",
+      "text": "연결이 끊기면 다시 잇는다.",
+      "expect": {
+        "K4": "WARN"
+      },
+      "fix": "서버가 연결을 끊으면 클라이언트가 다시 잇는다."
+    },
+    {
+      "id": "K4-ok-become",
+      "text": "기다리는 시간이 두 배가 된다.",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-change",
+      "text": "기다리는 시간이 점점 길어진다.",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-must-not",
+      "text": "같은 요청을 끝없이 보내면 안 된다.",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-receive",
+      "text": "클라이언트는 서버의 응답을 받는다.",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-exchange",
+      "text": "두 서버가 메시지를 주고받는다.",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-negation",
+      "text": "서버는 요청을 버리지 않는다.",
+      "clean": true
+    },
+    {
+      "id": "K5-bad-progressive",
+      "text": "서버가 요청을 기다리고 있다.",
+      "expect": {
+        "K5": "FAIL"
+      },
+      "fix": "서버가 요청을 기다린다."
+    },
+    {
+      "id": "K5-bad-have",
+      "text": "토큰은 만료 시각을 가지고 있다.",
+      "expect": {
+        "K5": "FAIL"
+      },
+      "fix": "토큰에는 만료 시각이 있다."
+    },
+    {
+      "id": "K5-warn-jung",
+      "text": "서버가 요청을 처리하는 중이다.",
+      "expect": {
+        "K5": "WARN"
+      },
+      "fix": "서버가 요청을 처리한다."
+    },
+    {
+      "id": "K5-ok-simple",
+      "text": "서버가 요청을 기다린다.",
+      "clean": true
+    },
+    {
+      "id": "K6-ok-two",
+      "text": "요청을 보내고 응답을 기다리며 시간을 잰다.",
+      "expect": {
+        "K6": "PASS"
+      }
+    },
+    {
+      "id": "K6-bad-three",
+      "text": "요청을 보내고 응답을 기다리며 시간을 재는데 늦으면 다시 보낸다.",
+      "expect": {
+        "K6": "FAIL"
+      },
+      "fix": "요청을 보내고 응답을 기다린다. 늦으면 다시 보낸다."
+    },
+    {
+      "id": "K6-bad-four",
+      "text": "클라이언트는 실패를 세고 대기를 늘리며 로그를 남기지만 끝내 멈추지 않는다.",
+      "expect": {
+        "K6": "FAIL"
+      }
+    },
+    {
+      "id": "K6-ok-nouns",
+      "text": "창고와 재고를 보고 최고 수량을 정한다.",
+      "expect": {
+        "K6": "PASS"
+      }
+    },
+    {
+      "id": "K6-ok-quote",
+      "text": "서버는 너무 많다고 답하고 클라이언트는 기다린다.",
+      "expect": {
+        "K6": "PASS"
+      }
+    },
+    {
+      "id": "K7-warn-chain",
+      "text": "결제 환불 요청 처리 상태를 본다.",
+      "expect": {
+        "K7": "WARN"
+      },
+      "fix": "결제 환불 요청을 어떻게 처리했는지 본다."
+    },
+    {
+      "id": "K7-ok-three",
+      "text": "재시도 대기 시간을 늘린다.",
+      "expect": {
+        "K7": "PASS"
+      }
+    },
+    {
+      "id": "K7-ok-particles",
+      "text": "취소 요청의 처리 상태를 본다.",
+      "clean": true
+    },
+    {
+      "id": "K8-bad-proc-noun",
+      "text": "1. 요청 보내기",
+      "expect": {
+        "K8": "FAIL"
+      },
+      "fix": "1. 요청을 보낸다.",
+      "opts": {
+        "kind": "proc"
+      }
+    },
+    {
+      "id": "K8-bad-proc-mixed",
+      "text": "1. 요청을 보낸다.\n2. 실패하면 1초 기다려요.\n3. 또 실패하면 다시 보낸다.",
+      "expect": {
+        "K8": "FAIL"
+      }
+    },
+    {
+      "id": "K8-bad-cond-last",
+      "text": "요청을 다시 보낸다, 서버가 실패하면.",
+      "expect": {
+        "K8": "FAIL"
+      },
+      "fix": "서버가 실패하면 요청을 다시 보낸다."
+    },
+    {
+      "id": "K8-warn-long-cond",
+      "text": "정해 둔 횟수를 다 썼는데도 서버가 계속 실패를 돌려주면 멈춘다.",
+      "expect": {
+        "K8": "WARN"
+      },
+      "fix": "정해 둔 횟수를 다 썼는데도 서버가 계속 실패를 돌려주면, 멈춘다."
+    },
+    {
+      "id": "K8-ok-long-cond-comma",
+      "text": "정해 둔 횟수를 다 썼는데도 서버가 계속 실패를 돌려주면, 멈춘다.",
+      "expect": {
+        "K8": "PASS"
+      }
+    },
+    {
+      "id": "K8-ok-short-cond",
+      "text": "실패하면 1초 기다린다.",
+      "clean": true
+    },
+    {
+      "id": "K8-ok-screen",
+      "text": "로그인 화면을 다시 보인다.",
+      "clean": true
+    },
+    {
+      "id": "K8-warn-mixed-explain",
+      "text": "서버는 요청을 받는다. 그다음 답을 줘요. 클라이언트는 답을 읽는다.",
+      "expect": {
+        "K8": "WARN"
+      }
+    },
+    {
+      "id": "K8-ok-polite-all",
+      "text": "과정을 다루는 개념이라 단계 재생형으로 보여 줘요. 장면마다 한 단계를 보여요.",
+      "clean": true
+    },
+    {
+      "id": "K9-bad-seven",
+      "text": "요청을 보낸다. 서버가 답한다. 답이 늦다. 클라이언트가 기다린다. 다시 보낸다. 또 늦다. 멈춘다.",
+      "expect": {
+        "K9": "FAIL"
+      }
+    },
+    {
+      "id": "K9-ok-six",
+      "text": "요청을 보낸다. 서버가 답한다. 답이 늦다. 클라이언트가 기다린다. 다시 보낸다. 멈춘다.",
+      "expect": {
+        "K9": "PASS"
+      }
+    },
+    {
+      "id": "K8-ok-ordered-fragments",
+      "text": "1. 실패할 때마다 다음 대기를 어떻게 계산하는지\n2. 지터가 대기 시간을 어떻게 흩뜨리는지",
+      "clean": true
+    },
+    {
+      "id": "K8-ok-question-heading",
+      "text": "끝까지 실패하면?",
+      "clean": true
+    },
+    {
+      "id": "K2-ok-command",
+      "text": "/learn-ste quiz 지수 백오프를 복사해 붙인다.",
+      "clean": true
+    },
+    {
+      "id": "K2-ok-plugin-command",
+      "text": "/harness-james:learn-ste quiz 지수 백오프를 복사해 붙인다.",
+      "clean": true
+    },
+    {
+      "id": "K2-ok-english-only-source",
+      "text": "AWS Architecture Blog, Exponential Backoff And Jitter",
+      "clean": true
+    },
+    {
+      "id": "K4-ok-lexical-eojida",
+      "text": "기다리는 시간을 늘리면 요청이 여러 시각으로 흩어진다.",
+      "clean": true
+    }
+  ]
+}

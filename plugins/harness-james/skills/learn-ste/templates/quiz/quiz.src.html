@@ -1,0 +1,62 @@
+<title>@@TITLE@@</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*@@CSS@@*/
+</style>
+<!--@@BODY@@-->
+<div class="wrap" id="app">
+  <header class="band">
+    <span class="badge" id="badge"><b>@@BADGE@@</b></span>
+    <span class="reason" id="band-note">@@BAND_NOTE@@</span>
+    <span class="spacer"></span>
+    <span class="store-note" id="store-note" aria-live="polite">기록을 불러오는 중이에요.</span>
+    <button type="button" class="btn" id="mode-toggle" aria-pressed="false">복습 모드</button>
+  </header>
+
+  <section class="head" aria-labelledby="concept-title">
+    <h1 id="concept-title"></h1>
+    <p class="lead" id="concept-def"></p>
+    <div class="learn">
+      <h2>이 퀴즈로 익히는 것</h2>
+      <ol id="concept-learn"></ol>
+    </div>
+  </section>
+
+  <section class="panel progress" aria-label="익힌 정도">
+    <div class="meter-row">
+      <span>익힌 개념 <b id="learned-n">0</b>/<b id="learned-total">0</b></span>
+      <span class="muted small" id="stage-note"></span>
+    </div>
+    <div class="meter" role="progressbar" aria-labelledby="learned-label" id="meter" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+      <div class="meter-fill" id="meter-fill"></div>
+    </div>
+    <span class="sr-only" id="learned-label">익힌 개념 수</span>
+    <ol class="stages" id="stages"></ol>
+  </section>
+
+  <main id="stage" class="stage chunks" tabindex="-1" aria-live="polite"></main>
+
+  <section class="summary" id="summary" aria-label="정리"></section>
+
+  <footer class="foot">
+    <div>
+      <h2>용어</h2>
+      <ul class="terms" id="terms"></ul>
+    </div>
+    <div>
+      <h2>출처</h2>
+      <ul id="sources"></ul>
+    </div>
+    <div>
+      <h2>다음 단계</h2>
+      <div class="next" id="next-steps"></div>
+    </div>
+  </footer>
+</div>
+<script type="application/json" id="bank">/*@@BANK@@*/</script>
+<script>
+/*@@STE@@*/
+</script>
+<script>
+/*@@JS@@*/
+</script>
