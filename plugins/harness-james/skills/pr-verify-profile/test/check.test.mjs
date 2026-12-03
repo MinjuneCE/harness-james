@@ -77,6 +77,19 @@ test("별칭 중복: 다른 프로필의 key·name·별칭과 겹치면 FAIL(대
   assert.match(got[0].message, /shop\.json와 이름이 겹침: shop-app, app2/);
 });
 
+test("github_aliases: 모양이 틀리면 FAIL, 다른 프로필의 GitHub 이름과 겹치면 FAIL", () => {
+  const p = baseProfile();
+  p.repo.github_aliases = ["acme/app-old"];
+  assert.deepEqual(shapeProblems(p), []);
+  p.repo.github_aliases = ["app-old"];
+  assert.ok(ids(shapeProblems(p), "FAIL").includes("shape:repo.github_aliases"));
+  const other = { ...baseProfile(), repo: { ...baseProfile().repo, key: "o", name: "o", github: "acme/o", github_aliases: ["ACME/app-old"], aliases: ["o"] }, _path: "/x/o.json" };
+  const mine = baseProfile();
+  mine.repo.github_aliases = ["acme/app-old"];
+  assert.ok(ids(aliasProblems(mine, [other]), "FAIL").includes("alias:github"));
+  assert.deepEqual(ids(aliasProblems(baseProfile(), [other]), "FAIL"), []);
+});
+
 test("별칭 중복: 같은 github이면 FAIL, 자기 별칭끼리 겹치면 INFO", () => {
   const other = { ...baseProfile(), repo: { ...baseProfile().repo, key: "o", name: "o", aliases: ["o"] }, _path: "/x/o.json" };
   assert.ok(ids(aliasProblems(baseProfile(), [other]), "FAIL").includes("alias:github"));
@@ -337,6 +350,10 @@ test("전체 점검: 레포·ref를 못 열면 FAIL, github이 origin과 다르�
     const wrong = baseProfile();
     wrong.repo.github = "acme/other";
     assert.deepEqual(ids(checkProfile({ profile: wrong, ws: w.ws }).items, "WARN"), ["repo:repo.github"]);
+    const renamed = baseProfile();
+    renamed.repo.github_aliases = [renamed.repo.github];
+    renamed.repo.github = "acme/app-new-name";
+    assert.deepEqual(ids(checkProfile({ profile: renamed, ws: w.ws }).items, "WARN"), []);
   } finally { w.cleanup(); }
 });
 

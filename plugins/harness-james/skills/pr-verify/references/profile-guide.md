@@ -36,6 +36,7 @@
 | `repo.name` | 리포트 폴더 이름(`reports/<name>/`) |
 | `repo.path` | 워크스페이스 기준 레포 경로. 워크스페이스 밖이면 `../…`로 적는다(절대 경로도 읽지만 다른 컴퓨터에서는 맞지 않는다) |
 | `repo.github` | `owner/repo`. `pr:N` 대상과 PR 게이트의 `-R` 판별에 쓴다 |
+| `repo.github_aliases` | (선택) 같은 레포의 다른 `owner/repo` 이름 목록. GitHub에서 레포 이름을 바꾸면 새 이름이나 옛 이름을 적는다. PR 게이트가 `-R`과 origin slug를 이 이름으로도 찾는다 |
 | `repo.default_base` | base를 안 주면 쓰는 ref |
 | `repo.aliases` | `/pr-verify <별칭>`으로 부를 이름들 (첫 번째가 안내 메시지에 쓰인다) |
 | `repo.traits` | `server`·`client` 중 하나 이상. rubric 기준의 "적용"(공통·서버·클라이언트)을 고른다 |

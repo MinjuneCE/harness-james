@@ -35,6 +35,7 @@ const DENY = {
     "bash -c 'herdr tab create --label x'",
     "herdr pane split w2:p1 --env CLAUDE_CONFIG_DIR=/x; herdr tab create --label y",
   ],
+  "shell-filled arguments and no profile anywhere": ["herdr pane split w2:p1 --direction down $OPTS"],
   "path-invoked or unparsable (whole-text check)": [
     "/opt/homebrew/bin/herdr pane split w2:p1",
     'herdr pane split w2:p1 --direction down "',
@@ -57,6 +58,11 @@ const PASS = {
     'echo "herdr pane split w2:p1"',
     "grep -n 'herdr tab create' notes.md",
     "cat <<'EOF'\nherdr pane split w2:p1\nEOF",
+  ],
+  "help only (makes no pane)": ["herdr pane split --help", "herdr tab create -h", "herdr --session main pane split w2:p1 --help"],
+  "env carried by a shell variable": [
+    'E="--env CLAUDE_CONFIG_DIR=/x"; herdr pane split w2:p1 --direction down $E',
+    'ENVF=(--env CLAUDE_CONFIG_DIR=/x); herdr tab create --label t "${ENVF[@]}"',
   ],
   "remote herdr target": ["herdr --machine mini pane split w2:p1", "herdr --remote me@host tab create"],
 };
@@ -88,6 +94,7 @@ test("without the shell reader the hook falls back to the whole-text check", () 
     assert.equal(decision("herdr tab create --label t", { hook: copy }), "deny");
     assert.equal(decision(`herdr tab create --label t --env CLAUDE_CONFIG_DIR=${WORK}`, { hook: copy }), "none");
     assert.equal(decision("herdr pane list", { hook: copy }), "none");
+    assert.equal(decision("herdr pane split --help", { hook: copy }), "none");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

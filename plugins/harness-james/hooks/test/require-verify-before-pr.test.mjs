@@ -71,3 +71,14 @@ test("moved eval dir (VERIFY_EVAL_DIR): the gate follows the profile; without th
   report(w, "qa/eval", "BLOCK");
   assert.match(gate(w, { env }).permissionDecisionReason, /BLOCK/);
 });
+
+test("renamed repo: a -R name or an origin listed in repo.github_aliases still finds the profile", () => {
+  const w = workspace("renamed", "docs/evaluation");
+  writeFileSync(join(w.ws, "docs/evaluation/profiles/r.json"), JSON.stringify({ repo: { name: "r", path: "elsewhere", github: "o/r", github_aliases: ["o/R-New"], aliases: ["r"] } }));
+  assert.equal(gate(w).permissionDecision, "none");
+  assert.equal(gate(w, { command: "gh pr create -R o/r-new --title t --body b" }).permissionDecision, "ask");
+  assert.equal(gate(w, { command: "gh pr create -R https://github.com/o/R-New.git --title t --body b" }).permissionDecision, "ask");
+  assert.equal(gate(w, { command: "gh pr create -R o/other --title t --body b" }).permissionDecision, "none");
+  execFileSync("git", ["-C", w.repo, "remote", "add", "origin", "https://github.com/o/r-new.git"]);
+  assert.equal(gate(w).permissionDecision, "ask");
+});

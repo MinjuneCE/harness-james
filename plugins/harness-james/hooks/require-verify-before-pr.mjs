@@ -63,7 +63,9 @@ const slugOf = (url) => {
   const m = s.match(/github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i) || s.match(/^([\w.-]+\/[\w.-]+?)(?:\.git)?$/);
   return m ? m[1].toLowerCase() : null;
 };
-const bySlug = (slug) => (slug ? profiles.find((p) => p.repo.github.toLowerCase() === slug) ?? null : null);
+// repo.github이나 repo.github_aliases(GitHub에서 레포 이름을 바꾼 뒤의 다른 이름) 중 하나와 같으면 그 프로파일이다
+const slugsOf = (p) => [p.repo.github, ...(Array.isArray(p.repo.github_aliases) ? p.repo.github_aliases : [])].filter((s) => typeof s === "string").map((s) => s.toLowerCase());
+const bySlug = (slug) => (slug ? profiles.find((p) => slugsOf(p).includes(slug)) ?? null : null);
 const realOf = (p) => { try { return realpathSync(p); } catch { return p; } };
 // 공용 git 디렉터리: worktree(git 디렉터리를 본 레포와 함께 씀)도 본 레포와 같은 값이 나온다
 const commonDir = (dir) => {

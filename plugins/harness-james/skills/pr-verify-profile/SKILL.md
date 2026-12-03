@@ -77,7 +77,7 @@ node ${CLAUDE_SKILL_DIR}/bin/pvp.mjs table     --profile <프로필> [--head <re
 
 사용자가 표를 보고 확정하면 초안을 `<평가 폴더>/profiles/<레포 이름>.json`으로 복사하고 `check --profile <등록한 파일>`을 한 번 더 돌린다. 함께 알린다:
 
-- 등록하면 그 레포의 `gh pr create`에 PR 게이트(`require-verify-before-pr` 훅)가 붙는다. 게이트는 `repo.path`(git 폴더)와 `repo.github`(origin slug)로 레포를 알아보고, 지금 head에 대한 /pr-verify 리포트가 없거나 PASS가 아니면 PR 생성을 사용자 승인에서 멈춘다. `long_lived_branches`에 든 브랜치에서 여는 PR은 갈림점 기준 전체 모드(`--full`) 리포트를 요구한다.
+- 등록하면 그 레포의 `gh pr create`에 PR 게이트(`require-verify-before-pr` 훅)가 붙는다. 게이트는 `repo.path`(git 폴더)와 `repo.github`(origin slug)로 레포를 알아보고(GitHub에서 이름을 바꾼 레포는 다른 이름을 `repo.github_aliases`에 적는다), 지금 head에 대한 /pr-verify 리포트가 없거나 PASS가 아니면 PR 생성을 사용자 승인에서 멈춘다. `long_lived_branches`에 든 브랜치에서 여는 PR은 갈림점 기준 전체 모드(`--full`) 리포트를 요구한다.
 - 두 레포가 서로를 dependents로 가리키면 함께 등록한다. 한쪽만 있으면 /pr-verify가 경고만 내고 그 대조를 건너뛴다.
 - 새 레포의 첫 검증은 첫 커밋을 base로 준다: `/harness-james:pr-verify <key> <default_base 브랜치> --base <첫 커밋>`. 빈 트리는 base로 못 쓰고, `--full`에 대상이 default_base면 "변경 없음"(종료 3)으로 끝난다. 첫 커밋은 inventory에 있다.
 - 프로필에 `feature_map`(기능 문서 폴더)이 있고 구조 id를 바꿨거나 기존 기능에 속하는 새 구조를 넣었으면, 기능 문서 첫 줄 메타(`<!-- fm: …; structures=… -->`)도 맞춰야 한다고 보고에 적는다. 그 메타는 이 스킬이 고치지 않는다(그 문서를 관리하는 도구나 사람의 몫).
@@ -88,7 +88,7 @@ node ${CLAUDE_SKILL_DIR}/bin/pvp.mjs table     --profile <프로필> [--head <re
 |---|---|---|
 | FAIL shape·weights·alias·structure-id·rules | /pr-verify가 멈추거나 엉뚱한 프로필을 고른다 | 고친다 |
 | FAIL repo | 레포 폴더나 ref를 못 열어 트리 점검을 건너뛰었다 | `repo.path`, `--repo`, `--head`를 확인한다 |
-| WARN repo·weights | `repo.github`가 origin과 다르다(PR 게이트가 못 찾음), default_base가 없다, client 아닌 레포에 A11Y가 있다 | 고친다 |
+| WARN repo·weights | `repo.github`와 `repo.github_aliases` 어디에도 origin이 없다(PR 게이트가 못 찾음), default_base가 없다, client 아닌 레포에 A11Y가 있다 | 고친다 |
 | WARN empty-structure | 구조가 파일을 하나도 못 잡는다 | 경로를 고치거나 구조를 없앤다(id 삭제 표시) |
 | WARN uncovered-changed | `--base` 뒤 바뀐 파일이 구조 밖이다. /pr-verify 준비 단계가 경고하는 파일이다 | 구조나 coverage_ignore에 넣는다 |
 | WARN uncovered-tree | 트리 전체에서 구조 밖인 파일이다. 바뀌면 경고가 난다 | 새 초안은 0으로 만든다. 등록본은 변경안에 넣을지 정한다 |

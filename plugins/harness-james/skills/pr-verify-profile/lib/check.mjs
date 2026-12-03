@@ -23,6 +23,9 @@ const isStr = (v) => typeof v === "string" && v.trim() !== "";
 const isStrList = (v) => Array.isArray(v) && v.every(isStr);
 const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
+// 레포의 GitHub 이름들: repo.github과 repo.github_aliases(GitHub에서 이름을 바꾼 뒤의 다른 이름). 소문자
+const ghNames = (p) => [p?.repo?.github, ...(Array.isArray(p?.repo?.github_aliases) ? p.repo.github_aliases : [])].filter(isStr).map((s) => s.toLowerCase());
+
 // 1) JSON 모양. /pr-verify가 읽는 칸이 있고 타입이 맞는가
 export function shapeProblems(p) {
   const out = [];
@@ -35,6 +38,7 @@ export function shapeProblems(p) {
     for (const k of ["key", "name", "path", "github", "default_base"]) if (!isStr(r[k])) bad(`repo.${k}`, `repo.${k}가 없거나 빈 값`);
     if (isStr(r.path) && isAbsolute(r.path)) bad("repo.path", `repo.path가 절대 경로(${r.path}) — /pr-verify 준비 단계는 워크스페이스 뒤에 이어 붙이므로 워크스페이스 기준 상대 경로(밖이면 ../…)로 적어요`);
     if (isStr(r.github) && !/^[\w.-]+\/[\w.-]+$/.test(r.github)) bad("repo.github", `repo.github는 <소유자>/<레포> 모양이어야 함: ${r.github}`);
+    if (r.github_aliases !== undefined && (!isStrList(r.github_aliases) || r.github_aliases.some((s) => !/^[\w.-]+\/[\w.-]+$/.test(s)))) bad("repo.github_aliases", "repo.github_aliases는 <소유자>/<레포> 문자열 목록이어야 함(GitHub에서 레포 이름을 바꾼 뒤의 다른 이름)");
     if (!isStrList(r.aliases) || !r.aliases.length) bad("repo.aliases", "repo.aliases가 비었음(첫 별칭이 /pr-verify 안내 문구에 쓰임)");
     if (!isStrList(r.traits) || !r.traits.length) bad("repo.traits", "repo.traits가 비었음 — /pr-verify가 멈춤(server·client 중 하나 이상)");
     else for (const t of r.traits) if (!TRAITS.includes(t)) bad("repo.traits", `repo.traits의 ${t}는 server·client가 아님`);
@@ -132,7 +136,8 @@ export function aliasProblems(p, others) {
   for (const o of others) {
     const hit = [...new Set(mine.filter((a) => names(o).includes(a)))];
     if (hit.length) out.push({ level: "FAIL", check: "alias", id: hit[0], message: `${basename(o._path ?? "?")}와 이름이 겹침: ${hit.join(", ")} — /pr-verify가 엉뚱한 프로필을 고를 수 있음` });
-    if (isStr(p.repo?.github) && o.repo?.github?.toLowerCase() === p.repo.github.toLowerCase()) out.push({ level: "FAIL", check: "alias", id: "github", message: `${basename(o._path ?? "?")}와 repo.github가 같음(${p.repo.github}) — PR 게이트가 먼저 읽힌 쪽만 봄` });
+    const sameGh = ghNames(p).filter((s) => ghNames(o).includes(s));
+    if (sameGh.length) out.push({ level: "FAIL", check: "alias", id: "github", message: `${basename(o._path ?? "?")}와 GitHub 이름이 같음(${sameGh.join(", ")}) — PR 게이트가 먼저 읽힌 쪽만 봄` });
   }
   const ids = new Map();
   for (const s of p.structures ?? []) if (isStr(s?.id)) ids.set(s.id, (ids.get(s.id) ?? 0) + 1);
@@ -360,7 +365,7 @@ export function checkProfile({ profile, profilePath = null, ws, registered = [],
     else {
       if (isStr(profile.repo?.default_base) && !g.commit(profile.repo.default_base)) items.push({ level: "WARN", check: "repo", id: "repo.default_base", message: `default_base ${profile.repo.default_base}를 레포에서 찾지 못함` });
       const origin = g.tryRun("remote", "get-url", "origin")?.trim() ?? "";
-      if (isStr(profile.repo?.github) && origin && !origin.toLowerCase().replace(/\.git$/, "").endsWith(profile.repo.github.toLowerCase())) items.push({ level: "WARN", check: "repo", id: "repo.github", message: `repo.github(${profile.repo.github})가 origin(${origin})과 다름 — PR 게이트가 이 레포를 못 찾음` });
+      if (isStr(profile.repo?.github) && origin && !ghNames(profile).some((s) => origin.toLowerCase().replace(/\.git$/, "").endsWith(s))) items.push({ level: "WARN", check: "repo", id: "repo.github", message: `repo.github(${profile.repo.github})와 repo.github_aliases 어디에도 origin(${origin})이 없음 — PR 게이트가 이 레포를 못 찾음` });
       tree = g.tree(headSha);
       if (base) {
         baseSha = g.commit(base);
