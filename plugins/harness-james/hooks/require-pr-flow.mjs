@@ -7,7 +7,7 @@
 // A push this hook cannot read (wrapped in xargs, $(...), an unparsable script) is denied, not guessed.
 // Data is not read as commands: heredoc bodies fed to cat/tee, commit messages and echo/grep arguments that mention
 // a push are left alone (lib/shell-commands.mjs); without that reader, every line is read as before.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -249,7 +249,9 @@ export function verdict(src, cwd, depth = 0) {
   return null;
 }
 
-const isMain = Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+// node gives import.meta.url as the real path while argv[1] keeps a symlinked one; compared as text the hook would exit without judging.
+const realOr = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+const isMain = Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === realOr(process.argv[1]);
 if (isMain) {
   let input;
   try { input = JSON.parse(readFileSync(0, "utf8")); } catch { process.exit(0); }

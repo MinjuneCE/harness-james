@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +24,8 @@ const checkout = (b, upstream) => {
 };
 test.after(() => rmSync(REPO, { recursive: true, force: true }));
 
-function run(command, cwd = REPO) {
-  const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd }), encoding: "utf8" });
+function run(command, cwd = REPO, hook = HOOK) {
+  const r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd }), encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : "none";
 }
@@ -144,4 +144,14 @@ test("pure helpers", () => {
   assert.match(pushVerdict(["origin", "main"], REPO), /protected/);
   assert.equal(verdict("ls -la", REPO), null);
   assert.deepEqual(tokenize("a 'b c' && d").map((c) => c.tokens.map((t) => t.value)), [["a", "b c"], ["d"]]);
+});
+
+test("the hook still denies when its path runs through a symlink", () => {
+  const linkDir = join(REPO, "linked-hooks");
+  symlinkSync(dirname(HOOK), linkDir);
+  const viaLink = join(linkDir, "require-pr-flow.mjs");
+  assert.notEqual(viaLink, realpathSync(viaLink));
+  assert.equal(run("git push origin main", REPO, viaLink), "deny");
+  assert.equal(run("git status", REPO, viaLink), "none");
+  rmSync(linkDir);
 });
