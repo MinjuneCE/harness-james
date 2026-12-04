@@ -75,7 +75,7 @@ color: blue
 ```
 
 - `evidence.file`은 레포 루트 기준 경로다(`<RUN_DIR>/head/` 접두어를 빼고 쓴다). `side`는 `head`(PR 이후 코드) 또는 `base`(PR 이전 코드).
-- `model`에는 네 시스템 프롬프트에 적힌 실제 모델 ID를 그대로 쓴다. 정책과 다르면 평가가 무효 처리된다.
+- `model`에는 네 시스템 프롬프트에 적힌 모델 ID를 그대로 옮긴다. 판정이 정해진 모델로 돌았는지 확인하는 값이라, 다른 곳에 적힌 값에 맞추면 확인이 되지 않는다. 형식 점검이 `model`을 오류로 알리면 시스템 프롬프트의 ID를 잘못 옮긴 경우에만 고친다.
 - 작성 후 `node "${CLAUDE_PLUGIN_ROOT}/skills/pr-verify/scripts/score.mjs" <RUN_DIR> --check-judgment <DIMENSION>`으로 형식을 점검하고, 오류가 나오면 고쳐서 다시 점검한다.
 
 ## 금지
