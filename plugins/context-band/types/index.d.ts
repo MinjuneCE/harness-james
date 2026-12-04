@@ -22,6 +22,13 @@ export type BandSnapshot = {
   percent?: number
   /** The token count at which auto-compaction runs; absent when it is off. */
   compactAt?: number
+  /** The window compaction is measured against (the breakdown's `rawMaxTokens`): the model's, or a smaller auto-compact window. */
+  compactWindow?: number
+  /**
+   * True once the compaction point was read after the session's first request: the session fixes its
+   * auto-compact window then, and before it the point may still move.
+   */
+  isCompactSettled?: boolean
   /** The breakdown's own estimate, for a session with no response yet. */
   estimate?: number
   parts: BandPart[]

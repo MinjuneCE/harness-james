@@ -57,22 +57,36 @@ export function limitLabel(kind: string): string {
   return LIMIT_LABEL[kind] ?? kind
 }
 
-/** How full the window is, as the line reads it: of the compaction point when there is one. */
-export function fill(s: BandSnapshot): { used: number; of: number; percent: number } | undefined {
+/**
+ * What the line's figure is read against. `compact`: the point where auto-compaction runs, once the
+ * session has settled it. `unsettled`: the window, while that point may still move (a session fixes
+ * its auto-compact window at its first request; before that the whole window counts). `window`: the
+ * window, auto-compaction being off.
+ */
+export type FillBasis = 'compact' | 'unsettled' | 'window'
+
+/** How full the context is, as the line's figure, its bar and its color all read it. */
+export function fill(s: BandSnapshot): { used: number; of: number; percent: number; basis: FillBasis } | undefined {
   const used = s.tokens ?? s.estimate
   if (used === undefined || s.window <= 0) return undefined
-  const percent = s.percent ?? Math.round((used / s.window) * 100)
+  if (s.compactAt !== undefined && s.compactAt > 0 && s.isCompactSettled === true) {
+    return { used, of: s.compactAt, percent: Math.round((used / s.compactAt) * 100), basis: 'compact' }
+  }
 
-  return { used, of: s.window, percent }
+  return { used, of: s.window, percent: windowPercent(s, used), basis: s.compactAt === undefined ? 'window' : 'unsettled' }
+}
+
+/** How full the whole window is: the status line's own percent, the figure pane-lead's `ctx` reads too. */
+export function windowPercent(s: BandSnapshot, used: number): number {
+  return s.percent ?? Math.round((used / s.window) * 100)
 }
 
 export function toneOfFill(s: BandSnapshot): Tone {
   const f = fill(s)
-  if (f === undefined) return 'inactive'
-  // Read against where auto-compaction starts, when it is on: that is the wall the turn will hit.
-  const ratio = s.compactAt !== undefined && s.compactAt > 0 ? f.used / s.compactAt : f.percent / 100
-  if (ratio >= 0.85) return 'error'
-  if (ratio >= 0.6) return 'warning'
+  // A point that may still move says nothing yet of the wall the turn will hit.
+  if (f === undefined || f.basis === 'unsettled') return 'inactive'
+  if (f.percent >= 85) return 'error'
+  if (f.percent >= 60) return 'warning'
 
   return 'success'
 }
@@ -98,12 +112,15 @@ export function pieces(s: BandSnapshot, now: number): Piece[] {
     out.push({ key: 'ctx', text: '컨텍스트 첫 응답 전', isDim: true })
   } else {
     const estimate = s.tokens === undefined ? '≈' : ''
-    out.push({ key: 'ctx', text: `${f.percent}% ${estimate}${fmtTokens(f.used)}/${fmtTokens(f.of)}`, color: toneOfFill(s) })
-    if (s.compactAt !== undefined) {
-      const left = s.compactAt - f.used
+    const tone = toneOfFill(s)
+    out.push({ key: 'ctx', text: `${f.percent}% ${estimate}${fmtTokens(f.used)}/${fmtTokens(f.of)}`, color: tone })
+    if (f.basis === 'unsettled') {
+      out.push({ key: 'compact', text: '자동압축 지점은 첫 응답 뒤', isDim: true })
+    } else if (f.basis === 'compact') {
+      const left = f.of - f.used
       out.push(
         left > 0
-          ? { key: 'compact', text: `자동압축까지 ${fmtTokens(left)}`, color: toneOfFill(s) === 'error' ? 'error' : undefined, isDim: toneOfFill(s) !== 'error' }
+          ? { key: 'compact', text: `자동압축까지 ${fmtTokens(left)}`, color: tone === 'error' ? 'error' : undefined, isDim: tone !== 'error' }
           : { key: 'compact', text: '곧 자동압축', color: 'error' },
       )
     }
@@ -123,6 +140,10 @@ export function pieces(s: BandSnapshot, now: number): Piece[] {
   }
   out.push({ key: 'model', text: s.effort === undefined ? shortModel(s.model) : `${shortModel(s.model)}/${s.effort}`, isDim: true })
   out.push({ key: 'age', text: `세션 ${fmtSpan(now - s.startedAt)}`, isDim: true })
+  // The whole window's fill trails the line, the first piece to give way: the figure up front reads the compaction point.
+  if (f !== undefined && f.basis === 'compact') {
+    out.push({ key: 'window', text: `창 ${fmtTokens(s.window)}의 ${windowPercent(s, f.used)}%`, isDim: true })
+  }
 
   return out
 }
@@ -141,8 +162,22 @@ export function fitPieces(list: readonly Piece[], room: number, sep = ' · '): P
   return kept
 }
 
-/** The second line: what fills the window, by kind of content, and the memory files by name. */
-export function detailLines(s: BandSnapshot, now: number): { parts: string; memory: string; limits: string } {
+/** The window against the compaction point, as plain figures: how big each is and where the fill stands in the whole. */
+function windowLine(s: BandSnapshot): string {
+  const f = fill(s)
+  if (f === undefined) return ''
+  const estimate = s.tokens === undefined ? '≈' : ''
+
+  return [
+    `${fmtTokens(s.window)} 중 ${estimate}${fmtTokens(f.used)}(${windowPercent(s, f.used)}%)`,
+    ...(s.compactWindow !== undefined && s.compactWindow < s.window ? [`압축 창 ${fmtTokens(s.compactWindow)}`] : []),
+    ...(s.compactAt === undefined ? [] : [`압축 지점 ${fmtTokens(s.compactAt)}${f.basis === 'unsettled' ? '(첫 응답 뒤 확정)' : ''}`]),
+  ].join(' · ')
+}
+
+/** The second line: the window, what fills it by kind of content, and the memory files by name. */
+export function detailLines(s: BandSnapshot, now: number): { window: string; parts: string; memory: string; limits: string } {
+  const window = windowLine(s)
   const used = s.parts.filter(p => p.kind === 'used' && p.tokens > 0)
   const free = s.parts.find(p => p.kind === 'free')
   const buffer = s.parts.find(p => p.kind === 'buffer')
@@ -160,5 +195,5 @@ export function detailLines(s: BandSnapshot, now: number): { parts: string; memo
     })
     .join('  |  ')
 
-  return { parts, memory, limits }
+  return { window, parts, memory, limits }
 }

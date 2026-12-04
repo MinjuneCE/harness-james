@@ -1,7 +1,8 @@
 // context-band: one line above the prompt with what the status line knows
-// about the session (how full the context window is, how far auto-compaction
-// is, which memory files ride along, cost, rate limits), and on demand the
-// window broken down as /context breaks it down.
+// about the session (how full the context is, read against the point where
+// auto-compaction runs, and how far that is; which memory files ride along,
+// cost, rate limits), and on demand the window broken down as /context breaks
+// it down.
 //
 // The model never waits on the band: no hook awaits a reading. A hook starts
 // one and hands the event on; the reading lands in the state when it comes,
@@ -10,7 +11,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { BandSnapshot } from '../types'
-import { bar, cells, detailLines, fitPieces, pieces, toneOfFill } from './band'
+import { bar, cells, detailLines, fill, fitPieces, pieces, toneOfFill } from './band'
 
 const snapshot = atom({ plugin: 'context-band', key: 'snapshot' } as const, null, { shape: 'v1' })
 const isExpanded = atom({ plugin: 'context-band', key: 'isExpanded' } as const, false)
@@ -27,9 +28,13 @@ const SHRUNK = 0.5
 
 /**
  * Reads the status line's figures; with `withBreakdown`, the window by category too (estimated locally, no requests).
- * True when a plain reading found the window far smaller than the one before: the breakdown kept is of a conversation that is gone.
+ * True when the breakdown kept wants reading again: a plain reading found the window far smaller than the one before
+ * (it is of a conversation that is gone), or the session has made its first request since its compaction point was read
+ * (the point read before it may have moved).
  */
 async function refresh($: EngineInterface, withBreakdown: boolean): Promise<boolean> {
+  // Noted before the reading is asked for, so the reading comes after that request.
+  const hadAsked = hasAsked
   const [usage, model, now] = await Promise.all([
     withBreakdown ? $.session.usage({ breakdown: 'summary' }) : $.session.usage(),
     $.session.model(),
@@ -38,6 +43,9 @@ async function refresh($: EngineInterface, withBreakdown: boolean): Promise<bool
   const b = usage.context.breakdown
   const tokens = usage.context.tokens
   const hasShrunk = !withBreakdown && tokens !== undefined && lastTokens !== undefined && tokens < lastTokens * SHRUNK
+  // A main-loop request seen here, or a prompt cache (absent before the session's first response): the window is fixed.
+  const hasAnswered = hadAsked || usage.promptCache !== undefined
+  let isUnsettled = false
   if (tokens !== undefined) lastTokens = tokens
   await update($, snapshot, prev => {
     const next: BandSnapshot = {
@@ -61,6 +69,12 @@ async function refresh($: EngineInterface, withBreakdown: boolean): Promise<bool
     const compactAt =
       b === undefined ? prev?.compactAt : b.isAutoCompactEnabled ? b.autoCompactThreshold : undefined
     if (compactAt !== undefined) next.compactAt = compactAt
+    const compactWindow = b === undefined ? prev?.compactWindow : b.rawMaxTokens
+    if (compactWindow !== undefined) next.compactWindow = compactWindow
+    // Once read after the first request the point stays the session's: a compaction or a reload does not unsettle it.
+    const isSettled = prev?.isCompactSettled === true || (b !== undefined && hasAnswered)
+    if (isSettled) next.isCompactSettled = true
+    isUnsettled = compactAt !== undefined && !isSettled && hasAnswered
     const estimate = b === undefined ? prev?.estimate : b.totalTokens
     if (estimate !== undefined) next.estimate = estimate
     if (usage.cost !== undefined) next.costUsd = usage.cost.usd
@@ -70,7 +84,7 @@ async function refresh($: EngineInterface, withBreakdown: boolean): Promise<bool
     return next
   })
 
-  return hasShrunk
+  return hasShrunk || isUnsettled
 }
 
 async function quietly(work: () => Promise<unknown>): Promise<void> {
@@ -87,6 +101,8 @@ let lastAt = 0
 let lastTokens: number | undefined
 /** The main loop's effort as its latest request named it: noted in the hook, drawn and saved off its path. */
 let effort: string | undefined
+/** Whether a main-loop request went out since the module loaded: the session fixed its auto-compact window before it. */
+let hasAsked = false
 /** A reading under way: a hook that asks for another while one runs folds into it. */
 let reading: Promise<void> | undefined
 
@@ -137,6 +153,7 @@ export const register: Register = on => {
   // The status line knows no effort; each main-loop model request carries it.
   // Noted here and handed on at once; a change only asks the band to redraw.
   on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) hasAsked = true
     if (e.agentId === undefined && e.effort !== undefined && String(e.effort) !== effort) {
       effort = String(e.effort)
       try {
@@ -177,9 +194,9 @@ export const register: Register = on => {
     const [expanded, now] = await Promise.all([read($, isExpanded), $.clock.now()])
     const { Box, Text, Button } = $.ui.resolve(e)
 
+    // The bar, its color and the figure beside it read the same fill.
     const tone = toneOfFill(snap)
-    const percent = snap.percent ?? (snap.tokens === undefined ? 0 : Math.round((snap.tokens / snap.window) * 100))
-    const { filled, empty } = bar(percent, BAR)
+    const { filled, empty } = bar(fill(snap)?.percent ?? 0, BAR)
     const toggle = expanded ? '접기' : '자세히'
     const room = e.props.bodyColumns - cells(LABEL) - BAR - 1 - (cells(toggle) + 5)
     const shown = fitPieces(pieces(snap, now), Math.max(0, room))
@@ -211,6 +228,12 @@ export const register: Register = on => {
           </Box>
           <Button key="detail" label={toggle} onPress={() => void update($, isExpanded, value => !value)} />
         </Box>
+        {expanded && detail.window !== '' ? (
+          <Text dimColor wrap="truncate-end">
+            {'  창  '}
+            {detail.window}
+          </Text>
+        ) : null}
         {expanded && detail.parts !== '' ? (
           <Text dimColor wrap="truncate-end">
             {'  구성  '}
