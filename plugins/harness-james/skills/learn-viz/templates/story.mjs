@@ -175,8 +175,7 @@ export function stageHtml(data, viz) {
       + `<div class="st-card"><span class="st-num">장면 ${n} / ${N}</span><h2>${m(s.title)}</h2>${body}${note}${ctrlBox}</div></article>`;
   }).join('\n');
 
-  return `<p class="hint st-hint">${m(hint)}</p>
-<section class="st-story" id="st-story" aria-label="${esc(label)}">
+  return `<section class="st-story" id="st-story" aria-label="${esc(label)}">
 <div class="st-stage-col">
 <figure class="st-stage" id="st-stage" data-scene="1">
 <div class="st-head"><div class="st-title" id="st-title">${titles}</div><nav class="st-nav" aria-label="장면 바로 가기">${nav}</nav></div>
@@ -186,6 +185,7 @@ ${legend}
 </figure>
 </div>
 <div class="st-steps">
+<p class="hint st-hint">${m(hint)}</p>
 ${cards}
 </div>
 </section>`;

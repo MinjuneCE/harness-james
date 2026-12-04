@@ -7,13 +7,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /*@@COMMON_CSS@@*/
-/* story (①): picture book. Wide: text cards on the left scroll past a sticky stage on the right. Narrow (<900px): the stage sticks on top, cards pass below. */
-.st-hint { margin-bottom: -12px; }
+/* story (①): picture book. Wide: the scroll hint and text cards on the left scroll past a sticky stage on the right (the hint sits in the left column so the stage never covers it). Narrow (<900px): the stage sticks on top, cards pass below. */
+.st-hint { margin: 0; max-width: 34em; }
 .st-story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
 .st-steps { grid-column: 1; grid-row: 1; min-width: 0; }
 .st-stage-col { grid-column: 2; grid-row: 1; position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); min-width: 0; z-index: 2; }
 .st-step { min-height: 82vh; display: flex; align-items: center; padding-block: 24px; }
-.st-step:first-child { min-height: 70vh; align-items: flex-start; padding-top: 8px; }
+.st-step:first-of-type { min-height: 70vh; align-items: flex-start; padding-top: 8px; }
 .st-step:last-child { min-height: 92vh; }
 .st-card { display: grid; gap: 12px; max-width: 34em; min-width: 0; color: var(--muted); transition: color 300ms var(--ease); }
 .st-step.is-active .st-card { color: var(--text); }
@@ -109,7 +109,7 @@
 .st-toggle-hint, .st-chip-note { display: grid; gap: 4px; }
 
 @media (max-width: 899px) {
-  .st-hint { margin-bottom: -16px; }
+  .st-hint { padding-top: 12px; }
   .st-story { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .st-stage-col { grid-column: 1; grid-row: 1; top: calc(4px + env(safe-area-inset-top, 0px)); z-index: 10; background: var(--bg); padding-block: 4px 8px; }
   .st-steps { grid-column: 1; grid-row: 2; }
@@ -123,7 +123,7 @@
   .st-metrics { gap: 6px; }
   .st-metrics dt { font-size: 11px; }
   .st-metrics dd { font-size: 16px; }
-  .st-step, .st-step:first-child { min-height: 64vh; align-items: flex-start; padding-block: 20px; }
+  .st-step, .st-step:first-of-type { min-height: 64vh; align-items: flex-start; padding-block: 20px; }
   .st-step:last-child { min-height: 80vh; }
   .st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: none; }
   .st-card h2 { font-size: 19px; }

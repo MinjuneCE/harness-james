@@ -138,13 +138,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 /* viz:common-css:end */
-/* story (①): picture book. Wide: text cards on the left scroll past a sticky stage on the right. Narrow (<900px): the stage sticks on top, cards pass below. */
-.st-hint { margin-bottom: -12px; }
+/* story (①): picture book. Wide: the scroll hint and text cards on the left scroll past a sticky stage on the right (the hint sits in the left column so the stage never covers it). Narrow (<900px): the stage sticks on top, cards pass below. */
+.st-hint { margin: 0; max-width: 34em; }
 .st-story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
 .st-steps { grid-column: 1; grid-row: 1; min-width: 0; }
 .st-stage-col { grid-column: 2; grid-row: 1; position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); min-width: 0; z-index: 2; }
 .st-step { min-height: 82vh; display: flex; align-items: center; padding-block: 24px; }
-.st-step:first-child { min-height: 70vh; align-items: flex-start; padding-top: 8px; }
+.st-step:first-of-type { min-height: 70vh; align-items: flex-start; padding-top: 8px; }
 .st-step:last-child { min-height: 92vh; }
 .st-card { display: grid; gap: 12px; max-width: 34em; min-width: 0; color: var(--muted); transition: color 300ms var(--ease); }
 .st-step.is-active .st-card { color: var(--text); }
@@ -240,7 +240,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 .st-toggle-hint, .st-chip-note { display: grid; gap: 4px; }
 
 @media (max-width: 899px) {
-  .st-hint { margin-bottom: -16px; }
+  .st-hint { padding-top: 12px; }
   .st-story { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .st-stage-col { grid-column: 1; grid-row: 1; top: calc(4px + env(safe-area-inset-top, 0px)); z-index: 10; background: var(--bg); padding-block: 4px 8px; }
   .st-steps { grid-column: 1; grid-row: 2; }
@@ -254,7 +254,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
   .st-metrics { gap: 6px; }
   .st-metrics dt { font-size: 11px; }
   .st-metrics dd { font-size: 16px; }
-  .st-step, .st-step:first-child { min-height: 64vh; align-items: flex-start; padding-block: 20px; }
+  .st-step, .st-step:first-of-type { min-height: 64vh; align-items: flex-start; padding-block: 20px; }
   .st-step:last-child { min-height: 80vh; }
   .st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: none; }
   .st-card h2 { font-size: 19px; }
@@ -284,7 +284,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 </div>
 </section>
 <main id="viz-stage" class="stage">
-<p class="hint st-hint">아래로 스크롤하면 장면이 한 장씩 넘어가요. 스크롤하는 만큼 무대의 시간이 흘러요.</p>
 <section class="st-story" id="st-story" aria-label="이야기 다섯 장면">
 <div class="st-stage-col">
 <figure class="st-stage" id="st-stage" data-scene="1">
@@ -295,6 +294,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 </figure>
 </div>
 <div class="st-steps">
+<p class="hint st-hint">아래로 스크롤하면 장면이 한 장씩 넘어가요. 스크롤하는 만큼 무대의 시간이 흘러요.</p>
 <article class="st-step is-active" id="scene-1" data-n="1"><div class="st-card"><span class="st-num">장면 1 / 5</span><h2>서버가 3초 멈췄어요</h2><p>클라이언트 200개가 0.5초 안에 같은 서버로 요청을 보내요.</p><p>서버는 처음 3초 동안 멈춰 있어요.</p><p><strong>그래서 200개가 모두 <span class="term" data-term="503" tabindex="0">503</span>을 받고 실패해요.</strong></p><p>서버는 돌아와도 1초에 40개만 처리해요. 그래프의 점선이 이 처리량이에요. 넘친 요청은 <span class="term" data-term="429" tabindex="0">429</span>를 받아요.</p><p class="st-note">멈춘 3초 동안은 어느 방식을 써도 모두 실패해요. 방식의 차이는 서버가 돌아온 뒤에 나요.</p></div></article>
 <article class="st-step" id="scene-2" data-n="2"><div class="st-card"><span class="st-num">장면 2 / 5</span><h2>1초마다 바로 다시 보내면</h2><p>모든 클라이언트가 실패하면 1초 기다리고 다시 보내요. 이 방식이 고정 간격이에요.</p><p>200개가 같은 순간에 실패했어요. 그래서 다시 보내는 순간도 같아요.</p><p>그래프에서 1초마다 같은 높이의 파도가 쳐요. 서버가 돌아온 뒤에도 1초에 200개가 몰려요.</p><p><strong>성공 80, 포기 120이에요. 총 호출은 1,280번이에요.</strong></p><p class="st-note">막대에 마우스를 올려 보세요. 그래프를 누르고 ←, → 키를 써도 그 1초의 호출 수가 나와요.</p></div></article>
 <article class="st-step" id="scene-3" data-n="3"><div class="st-card"><span class="st-num">장면 3 / 5</span><h2>점점 길게 기다리면</h2><p>실패할 때마다 기다리는 시간을 두 배로 늘려요. 1, 2, 4, 8, 16, 32초예요. 이 방식이 <span class="term" data-term="backoff" tabindex="0">지수 백오프</span>예요.</p><p>파도와 파도 사이의 틈이 커요. 서버가 쉴 틈이 생겨요.</p><p>하지만 모두 같은 공식으로 기다려요. 그래서 파도는 여전히 같은 순간에 몰려요. 3초, 7초, 15초, 31초, 63초에 한꺼번에 와요.</p><p><strong>성공 100, 포기 100이에요. 마지막 성공은 63.4초예요.</strong></p><p class="st-note">기다림을 늘리기만 하면 몰림은 그대로예요. 끝나는 시각만 늦어요.</p></div></article>
