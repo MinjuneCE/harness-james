@@ -1,6 +1,6 @@
 # harness-james
 
-james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스예요. 레포 자체가 마켓플레이스이고, 플러그인 5개가 들어 있어요. 0.9.0에서 바뀐 것은 아래 "0.9.0에서 바뀐 것"에 있어요.
+james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스예요. 레포 자체가 마켓플레이스이고, 플러그인 5개가 들어 있어요. 최근에 바뀐 것은 아래 "0.9.1에서 바뀐 것"과 "0.9.0에서 바뀐 것"에 있어요.
 
 ## 이 레포가 보여 주는 것
 
@@ -42,9 +42,25 @@ james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스�
 | | 스킬 `learn-ste` | 개념을 한국어 STE(ASD-STE100 규칙을 한국어에 옮긴 쉬운 기술 문장) 카드로 설명하고(normal), claude.ai 퀴즈 페이지로 다 익힐 때까지 묻고(quiz·deep), 요청할 때만 다시 공부했던 점을 모아 보여 줘요(review). 한국어 글 검사 도구 ste-check도 있어요. 0.9.0에서 더했어요. |
 | | 훅 7개 | push·merge 확인, 보호 브랜치 직접 push 거부, PR 전 pr-verify 게이트, herdr pane 계정 프로필 확인, verify 에이전트 가드, 꺼 둔 pane-collab 역할에게 가는 SendMessage 거부, 자동 메모리 목차의 기존 줄을 지우는 쓰기 거부(아래 "훅"). |
 | `work-trace` | mod | 세션 오른쪽 패널에 작업 진행, 막힌 곳, 모델이 무엇을 왜 골랐는지를 실시간으로 보여 줘요. |
-| `context-band` | mod | 프롬프트 바로 위에 컨텍스트 사용량, 자동 압축까지 남은 양, 메모리 파일, 비용, 사용량 한도를 한 줄로 보여 줘요. |
+| `context-band` | mod | 프롬프트 바로 위에 컨텍스트 사용량, 자동 압축까지 남은 양, 메모리 파일, 비용, 사용량 한도를 한 줄로 보여 줘요. 0.1.4부터 사용량 %·막대·색은 자동 압축 지점 대비로 읽어요(아래 "0.9.1에서 바뀐 것"). |
 | `collab-board` | mod | 오른쪽 칸 "게시판" 탭: pane-collab 공용 게시판(`.loop/collab/board.jsonl`)의 진행 중인 일, 최근 끝난 일, 전체 목록, 역할별 처리 현황을 보여 줘요(읽기만). 역할·옛 이름은 `.loop/collab/config.json`을 따라요. `/board`로 열고 닫고, `/board <상태\|역할>`로 걸러요. 0.9.0 마켓플레이스에 더했어요. |
 | `code-conventions` | 문서 + 스킬 `install` | 프로젝트에 묶이지 않은 코드 컨벤션(공통 S·V·T·K·C·X, 서버 B, 화면 코드 F)과 요약을 설정 폴더에 깔아 파일 종류마다 자동으로 읽히게 해요. 스택 문서는 예시 둘(Java·Spring, UI 확장)만 있어요. |
+
+## 0.9.1에서 바뀐 것
+
+새 스킬은 없고, 문서 문장과 훅·mod를 고쳤어요.
+
+- **PR 게이트가 이름을 바꾼 레포도 찾아요:** 프로파일에 새 칸 `repo.github_aliases`(같은 레포의 다른 `owner/repo` 이름)를 둘 수 있어요. 0.9.0까지는 GitHub에서 레포 이름을 바꾼 뒤 새 이름으로 `gh pr create -R`을 주면 프로파일을 못 찾아 게이트 없이 지나갔어요. pr-verify-profile의 점검도 이 칸의 모양과 다른 프로필과의 이름 겹침을 봐요.
+- **pane 계정 훅의 잘못 막기 두 가지:** `herdr … --help`·`-h`는 pane을 만들지 않으니 통과해요. `--env` 값을 셸 변수(`$VAR`, `"${ARR[@]}"`, `$(…)`)로 넘긴 명령은 명령 글자에 `CLAUDE_CONFIG_DIR=`가 있으면 통과해요.
+- **메인과 서브의 SendMessage는 양쪽으로:** pane-collab과 project-sub에서, 메인과 그 메인의 pane-lead 서브는 SendMessage를 서로 보내요. 서브는 결과와 질문을 자기 메인에 직접 보내고 결과 파일 "메인에게"에도 남겨요. 다른 역할의 메인에는 보내지 않고, 게시판은 메인만 써요.
+- **프롬프트 점검 후속:**
+  - skill-check rubric의 보고 항목에서 숫자 상한을 빼고 요지와 근거 파일:줄을 쓰게 했어요.
+  - verify-judge에 `model` 칸을 시스템 프롬프트의 모델 ID로 채우는 이유를 적었어요.
+  - verify-design은 건수 상한을 호출한 쪽이 반증 뒤에 걸어요. 판정자는 미리 줄이지 않고 찾은 것을 모두 내요.
+  - pane-collab 구현 요청 양식: PR 전 검증은 계획에만 넣고, 사용자가 돌리라고 할 때 PR 직전 마지막 head에서 한 번 돌려요.
+  - decision-log: 회의록이 아닌 다른 문서의 결정은 `D`를 떼고 문서 이름과 번호를 함께 적어요(0.9.0의 "글로 풀어 써요"를 바꿨어요. 번호는 그 문서와 잇는 고리라 남겨요).
+- **context-band 0.1.4:** 자동 압축이 켜져 있으면 사용량 %와 막대, 색을 모두 자동 압축 지점 대비로 보여 주고, 줄 끝에 창 전체 대비 %를 흐리게 붙여요. 세션 첫 응답 전에는 그 지점이 아직 움직일 수 있어 창 전체 기준으로 보이고 "자동압축 지점은 첫 응답 뒤"라고 알려요. 펼친 줄에 "창" 줄(창 크기, 쓴 양, 압축 창, 압축 지점)이 생겼어요.
+- **learn-viz 스크롤 이야기:** 넓은 화면에서 스크롤 안내 문장이 무대에 가려지던 것을 고쳤어요(안내 문장을 왼쪽 글 칸 안으로 옮김).
 
 ## 0.9.0에서 바뀐 것
 
@@ -61,7 +77,7 @@ james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스�
 - **Node 18 이상이 PATH에 있어야 해요.** 훅과 스킬 스크립트가 모두 `node`로 돌아요.
   - layout-check, learn-viz, learn-ste의 퀴즈 페이지 검사(`quiz-page-check`)는 **Node 22 이상**이에요(내장 `WebSocket`).
   - 가드 훅 7개는 모두 `onFailure: block`이에요(아래 "훅이 하는 일"). node를 PATH에서 못 찾으면 **그 맥의 모든 세션에서** Bash 호출과 SendMessage가 막히고, verify-guard가 걸린 Read·Edit·Grep 등도 막혀요.
-- **Claude Code 2.1.295 이상**(`onFailure` 필요). 0.9.0은 2.1.335에서 시험했어요. work-trace·context-band는 mod API를 써서 최신판이 필요해요. work-trace 0.4.0부터는 **2.1.326 이상**이어야 떠요(`tool.judge`·`tool.run` 이벤트를 써요. 그보다 낮으면 모듈이 통째로 거부돼요).
+- **Claude Code 2.1.295 이상**(`onFailure` 필요). 0.9.0은 2.1.335에서 시험했어요(0.9.1의 시험 묶음은 2.1.336). work-trace·context-band는 mod API를 써서 최신판이 필요해요. work-trace 0.4.0부터는 **2.1.326 이상**이어야 떠요(`tool.judge`·`tool.run` 이벤트를 써요. 그보다 낮으면 모듈이 통째로 거부돼요).
 - git, gh(`pr-verify`의 `pr:N` 대상, 훅이 보는 명령).
 - **herdr**(pane-lead용). pane-lead는 herdr pane 안에서만 동작해요. herdr의 에이전트 상태 훅은 herdr가 관리하고 이 플러그인에는 없어요.
 - gitleaks(선택). skill-check 비밀값 검사에 써요. 없으면 정규식 검사로 대신해요. skill-check는 `python3`·`bash`가 있으면 대상의 .py·.sh 문법도 봐요.
@@ -229,8 +245,8 @@ node "$(ls -d ~/.claude/plugins/cache/*/harness-james/*/ | tail -1)skills/pane-l
 |---|---|---|
 | require-push-approval | 모든 레포 | 모든 `git push`와 `gh pr merge`에 사용자 확인을 받아요. settings의 `permissions.ask`가 따로 필요 없어요. |
 | require-pr-flow | 모든 레포 | 보호 브랜치(main·master·dev·develop·development·stg·stage·staging·prd·prod·production)로 직접 push하면 거부해요. |
-| require-verify-before-pr | pr-verify 프로파일이 있는 레포만 | `gh pr create` 전에 지금 HEAD의 pr-verify 리포트를 봐요. 없거나 BLOCK·REVIEW_REQUIRED면 확인을 받아요. 장기 브랜치(`long_lived_branches`) PR은 갈림점 기준 `--full` 리포트가 있어야 넘어가요. 확인 사유에 어느 검증 범위에도 안 든 커밋 수를 붙여요. worktree·다른 곳의 clone에서도 레포를 찾아요. 다른 레포에서는 조용해요. |
-| require-pane-account | `CLAUDE_CONFIG_DIR`을 쓰는 세션만 | `herdr pane split`·`tab create`·`workspace create`에 `--env CLAUDE_CONFIG_DIR=…`가 없으면 거부해요. herdr는 새 pane을 herdr 서버의 환경으로 띄워서, 그대로면 서브가 기본 계정으로 떠요. 값을 직접 준 명령과 원격 대상(`--machine`·`--remote`)은 통과해요. 기본 프로필 세션에서는 바로 끝나요. |
+| require-verify-before-pr | pr-verify 프로파일이 있는 레포만 | `gh pr create` 전에 지금 HEAD의 pr-verify 리포트를 봐요. 없거나 BLOCK·REVIEW_REQUIRED면 확인을 받아요. 장기 브랜치(`long_lived_branches`) PR은 갈림점 기준 `--full` 리포트가 있어야 넘어가요. 확인 사유에 어느 검증 범위에도 안 든 커밋 수를 붙여요. worktree·다른 곳의 clone에서도 레포를 찾아요. `-R` 값과 origin 주소는 프로파일의 `repo.github`과 `repo.github_aliases`(GitHub에서 바꾼 이름)로 찾아요. 다른 레포에서는 조용해요. |
+| require-pane-account | `CLAUDE_CONFIG_DIR`을 쓰는 세션만 | `herdr pane split`·`tab create`·`workspace create`에 `--env CLAUDE_CONFIG_DIR=…`가 없으면 거부해요. herdr는 새 pane을 herdr 서버의 환경으로 띄워서, 그대로면 서브가 기본 계정으로 떠요. 값을 직접 준 명령과 원격 대상(`--machine`·`--remote`), 도움말(`--help`·`-h`)은 통과해요. 인자를 셸 변수로 넘긴 명령은 명령 글자에 `CLAUDE_CONFIG_DIR=`가 있으면 통과해요. 기본 프로필 세션에서는 바로 끝나요. |
 | verify-guard | verify 에이전트만 | 훅 입력의 `agent_type`이 `harness-james:verify-*`일 때만 판정해요(쓰기 제한, 보정·정답 자료와 다른 실행 폴더, 프로젝트가 `guard.json` `blind`로 정한 기록을 경로 규칙으로 차단 — 재귀 검색·glob·git 기록 포함, 하위 에이전트 제한). /pr-verify 1단계가 실행을 세션에 등록하고, 판정 에이전트는 그 세션의 실행 폴더만 읽어요. 다른 세션은 내장 모듈과 정규식 하나만 쓰고 바로 끝나요. |
 | role-switch-guard | `.loop/collab/config.json`에서 역할을 끈 작업 공간만 | SendMessage 받는 이름이 꺼진 역할의 메인(`<계보>-main-*`, 옛 계보 포함)이면 거부해요. 꺼 둔 역할을 메시지로 깨워 토큰을 쓰지 않게 하려는 거예요. 프로젝트 설정이 없거나 깨졌으면 아무것도 막지 않아요. 설정은 pane-collab CLI와 같은 모듈로 읽어요. |
 | memory-guard | 자동 메모리 목차(`…/projects/<프로젝트>/memory/MEMORY.md`, settings `autoMemoryDirectory`)만 | Write로 기존 항목 줄이 하나라도 사라지면, Edit로 3줄 이상(`MEMORY_GUARD_EDIT_LIMIT`) 사라지면, Bash로 목차를 덮어쓰거나 지우거나 옮기거나 제자리에서 고치면(`>`·tee·cp·mv·rm·`sed -i` 등) 거부해요. `>>`·`tee -a` 덧붙이기와 한 줄 Edit는 지나가고, 지나간 쓰기 직전 목차를 스냅숏으로 남겨요(`${MEMORY_GUARD_STATE_DIR:-${XDG_STATE_HOME:-~/.local/state}/memory-guard}/<이름>/`, 50개까지). 여러 세션이 함께 쓰는 목차가 통째 쓰기로 줄을 잃지 않게 하려는 거예요. memory-check가 이 스냅숏과 대조해요. |
@@ -245,7 +261,8 @@ node "$(ls -d ~/.claude/plugins/cache/*/harness-james/*/ | tail -1)skills/pane-l
 - **계보가 돌 때 업데이트하지 않기:** 위 "설치" 참고.
 - **짧은 이름이 모호할 때:** 플러그인 스킬은 `/harness-james:<스킬>`이 정식 이름이에요. 같은 이름의 사용자·프로젝트 스킬이 없으면 `/<스킬>`도 돼요. 같은 이름이 있으면 접두어를 붙여요. 에이전트는 항상 `harness-james:<에이전트>`로 불러야 해요(스킬 `agent:`에 짧은 이름을 쓰면 오류 없이 다른 에이전트로 떨어져요).
 - 플러그인 이름 `harness-james`는 코드(skill-check·pr-verify·verify-design의 에이전트 참조, `verdict.mjs`, `deep.mjs`)에 박혀 있어요. 이름을 바꾸면 그곳들도 같이 바꿔야 하고, 테스트가 어긋남을 잡아요.
-- **mod 훅이 건너뛰어지는 환경:** 다른 플러그인이 맨 바깥 단계에 앉아 `classic.*`와 `session.compact` 이벤트에서 사용자 mod의 훅을 건너뛰는 환경이 있어요. work-trace 0.4.0과 context-band 0.1.3은 도구 실행 시간·실패, 자동 판정과 거부, 확인 창 대기를 건너뛰어지지 않는 이벤트(`tool.judge`, `tool.run`, `tool.call`)에서 얻어요. `classic.StopFailure`와 `session.compact` 두 훅은 남아 있어서, 그런 환경에서는 API 오류로 멈출 때와 압축 때 "hook was skipped" 알림이 세션마다 한 번 뜨고, 그 정보는 추정으로 채워져요.
+- **mod 훅이 건너뛰어지는 환경:** 다른 플러그인이 맨 바깥 단계에 앉아 `classic.*`와 `session.compact` 이벤트에서 사용자 mod의 훅을 건너뛰는 환경이 있어요. work-trace 0.4.0과 context-band 0.1.3부터는 도구 실행 시간·실패, 자동 판정과 거부, 확인 창 대기를 건너뛰어지지 않는 이벤트(`tool.judge`, `tool.run`, `tool.call`)에서 얻어요. `classic.StopFailure`와 `session.compact` 두 훅은 남아 있어서, 그런 환경에서는 API 오류로 멈출 때와 압축 때 "hook was skipped" 알림이 세션마다 한 번 뜨고, 그 정보는 추정으로 채워져요.
+- **0.9.1에서 재지 않은 것:** 0.9.1은 시험 묶음과 `claude plugin validate`만 돌렸어요. `--plugin-dir` 실측과 실제 설치는 다시 하지 않았고, context-band의 새 표시는 `claude plugin test`로만 봤어요.
 - **0.9.0에서 재지 않은 것:**
   - 실제 설치본(캐시 경로 `~/.claude/plugins/cache/…/0.9.0/`)에서의 새 스킬 허용 규칙, memory-guard 훅 경로, collab-board 로드. 모두 `--plugin-dir`에서만 확인했어요.
   - collab-board "게시판" 탭이 화면 있는 대화형 세션에 그려지는 모습과 `/board` 단축키·마우스 조작. `claude plugin test`의 시험 엔진과 렌더 덤프로만 봤어요.
