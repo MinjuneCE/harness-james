@@ -2,7 +2,7 @@
 name: pane-collab
 description: >-
   역할 세션들(기본 impl·qa·scenarios·infra·pm, 세션 이름 <계보>-main-N)이 SendMessage로 일을 주고받을 때의 역할·주소,
-  메시지 양식(실행 요청·결과, 결함 인계, 구현·재시험 요청, 인프라 요청, 문서 변경, worktree·자원 알림, 결정 요청, 인계)과
+  메시지 양식(실행 요청·결과, 결함 인계, 구현·재시험 요청, 인프라 요청, 설계 요청, 문서 변경, worktree·자원 알림, 결정 요청, 인계)과
   공용 게시판 `.loop/collab/board.jsonl`(collab CLI). 다른 세션에 메시지를 보내거나, 다른 세션에서 온 메시지를 받아 처리하거나,
   세션 사이 열린 요청을 확인할 때, 그리고 공유 worktree를 고치거나 공유 자원(DB·포트·터널·미리보기)을 붙잡기 전에 알릴 때 쓴다.
   게시판은 프로젝트별로 나뉘어 보이고, 사용자가 게시판 전환(프로젝트 바꾸기)을 시키거나 `[게시판 전환]` 알림을 받았을 때의 절차(collab switch·accept)도 여기 있다.
@@ -73,6 +73,7 @@ SendMessage는 같은 Claude 계정(같은 설정 폴더)의 세션끼리만 닿
 | `templates/impl-request.md` 구현 요청 | `impl-request` | qa·scenarios → impl |
 | `templates/retest-request.md` 재시험 요청(새 HEAD, 해시 바뀜) | `retest-request` | impl → qa |
 | `templates/infra-request.md` 인프라 요청(공유 서버·클라우드 확인과 변경) | `infra-request` | impl·qa·scenarios → infra |
+| `templates/design-request.md` 설계 요청(설계 빈틈·바꿀 점, 설계를 맡은 역할이 따로 있는 프로젝트) | `design-request` | 누구나 → 설계를 맡은 역할 |
 | `templates/doc-change.md` 문서 변경 알림 | `doc-change` | 누구나 |
 | `templates/worktree.md` worktree 수정 예고·끝남 | `worktree` | 고치는 쪽 → 상대 |
 | `templates/resource.md` 자원 붙잡음·놓음(DB·포트·터널·미리보기·env·시험 데이터) | `resource` | 붙잡는 쪽 → all |

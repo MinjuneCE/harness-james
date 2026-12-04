@@ -48,11 +48,12 @@ james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스�
 
 ## 0.9.1에서 바뀐 것
 
-새 스킬은 없고, 문서 문장과 훅·mod를 고쳤어요.
+새 스킬은 없고, 문서 문장과 훅·mod를 고쳤고 pane-collab에 양식 하나를 더했어요.
 
 - **PR 게이트가 이름을 바꾼 레포도 찾아요:** 프로파일에 새 칸 `repo.github_aliases`(같은 레포의 다른 `owner/repo` 이름)를 둘 수 있어요. 0.9.0까지는 GitHub에서 레포 이름을 바꾼 뒤 새 이름으로 `gh pr create -R`을 주면 프로파일을 못 찾아 게이트 없이 지나갔어요. pr-verify-profile의 점검도 이 칸의 모양과 다른 프로필과의 이름 겹침을 봐요.
 - **pane 계정 훅의 잘못 막기 두 가지:** `herdr … --help`·`-h`는 pane을 만들지 않으니 통과해요. `--env` 값을 셸 변수(`$VAR`, `"${ARR[@]}"`, `$(…)`)로 넘긴 명령은 명령 글자에 `CLAUDE_CONFIG_DIR=`가 있으면 통과해요.
 - **메인과 서브의 SendMessage는 양쪽으로:** pane-collab과 project-sub에서, 메인과 그 메인의 pane-lead 서브는 SendMessage를 서로 보내요. 서브는 결과와 질문을 자기 메인에 직접 보내고 결과 파일 "메인에게"에도 남겨요. 다른 역할의 메인에는 보내지 않고, 게시판은 메인만 써요.
+- **pane-collab 설계 요청 양식:** 게시판 종류 `design-request`와 `templates/design-request.md`를 더했어요. 설계 문서를 맡은 역할이 따로 있는 프로젝트에서, 다른 역할이 설계 빈틈이나 바꿀 점을 그 역할에 보내는 양식이에요. 누가 설계를 맡는지는 프로젝트 안내(`.loop/collab/project.md`)의 "혼자 고치는 것"에 적어요. 결정 양식에는 다른 역할이 들은 설계 결정을 `decisions.md`에 덧붙이고 설계를 맡은 역할 앞 게시판 항목으로 남기는 줄이 생겼어요. collab-board mod는 이 종류를 영어 이름 그대로 보여 줘요.
 - **프롬프트 점검 후속:**
   - skill-check rubric의 보고 항목에서 숫자 상한을 빼고 요지와 근거 파일:줄을 쓰게 했어요.
   - verify-judge에 `model` 칸을 시스템 프롬프트의 모델 ID로 채우는 이유를 적었어요.

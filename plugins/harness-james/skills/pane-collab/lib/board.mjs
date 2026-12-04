@@ -9,7 +9,7 @@ import path from "node:path";
 import { loadConfig, roleNames, roleName } from "./config.mjs";
 
 export const KINDS = [
-  "run-request", "run-result", "defect", "impl-request", "retest-request", "infra-request",
+  "run-request", "run-result", "defect", "impl-request", "retest-request", "infra-request", "design-request",
   "doc-change", "worktree", "resource", "decision", "handover", "ack", "note",
 ];
 export const STATUSES = ["open", "doing", "done", "blocked", "cancelled"];

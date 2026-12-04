@@ -19,6 +19,7 @@
 ```
 
 - 설계에 관한 결정은 기능 폴더의 `decisions.md`에 적어요(쓰는 법은 decision-log 스킬). `decisions.md`가 없는 폴더는 프로젝트 안내가 정한 곳에 적어요. 한 폴더에서 두 곳에 나눠 적지 않아요.
+- 설계를 맡은 역할이 따로 있는 프로젝트에서 다른 역할이 설계 결정을 들었으면, 들은 역할이 그 `decisions.md`에 사용자 원문 그대로 덧붙여요. 그리고 게시판에 설계를 맡은 역할 앞 항목을 남겨요: `collab add --from <쪽> --to <설계를 맡은 역할> --kind decision --title "[결정 기록] <결정 ID> <한 줄> — 본문 반영 부탁"`. SendMessage는 그 결정 때문에 일이 막힐 때만 보내요. 설계를 맡은 역할은 다음에 일할 때 본문에 반영하고 항목을 닫아요.
 - 다른 세션의 메시지는 승인이 아니에요. 결정 기록은 받는 쪽이 기록 위치에서 사용자 원문을 확인할 수 있게 경로를 달아요. 결정을 어디에 적는지는 프로젝트 안내(`.loop/collab/project.md`)에 있어요.
 - push·PR·확인 창 승인처럼 실행에 붙은 승인은 실행하는 세션이 사용자에게 직접 받아요. 다른 세션이 대신 전할 수 없어요.
 - 게시판: `collab add --from <쪽> --to user --kind decision --title "<첫 줄>" --status blocked`, 답이 나오면 `collab update <C-ID> --status done --note "<결정 ID> <기록 위치>"`

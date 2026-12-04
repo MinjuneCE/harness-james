@@ -168,6 +168,15 @@ test("infra is a role and infra-request a kind; list --to infra sees its items a
   assert.throws(() => board.add({ from: "infra-main-1", to: "impl", kind: "note", title: "x" }), /unknown from/);
 });
 
+test("design-request is a kind: it goes to whichever role owns the design docs and stays in the sender's project", () => {
+  const board = makeBoard({ file: tmpBoard(), now: clock() });
+  const a = board.add({ from: "qa", to: "impl", kind: "design-request", title: "[설계 요청] 빈 목록일 때의 합계 줄을 정해 주세요", links: ["docs/design/list.md"] });
+  const b = board.add({ from: "impl", to: "pm", kind: "design-request", title: "[설계 요청] 재시도 횟수의 근거" });
+  assert.deepEqual(board.list({ open: true, kind: "design-request" }).items.map((i) => i.id), [a.id, b.id]);
+  assert.deepEqual(board.list({ open: true, to: "pm" }).items.map((i) => i.id), [b.id]);
+  assert.throws(() => board.add({ from: "qa", to: "impl", kind: "design", title: "x" }), /unknown kind/);
+});
+
 test("pm is a role at peer level; list --to pm sees its items and items sent to all", () => {
   const board = makeBoard({ file: tmpBoard(), now: clock() });
   const a = board.add({ from: "impl", to: "pm", kind: "note", title: "PR 머지 순서 확인 부탁" });
