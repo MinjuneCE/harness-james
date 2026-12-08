@@ -170,3 +170,16 @@ test("판정자용 분할: index.json + 차원 파일, 후보 수 합 = 전체",
   assert.equal(req.script_findings.length, 1);
   assert.ok(!("extract" in idx));
 });
+
+test("BND-03: decision-log 역할 문서의 '- D40 본문' 줄은 정의다", async () => {
+  const { extractIds } = await import("../scripts/lib/extractors.mjs");
+  const mk = (path, role, texts) => ({ path, role, lines: texts.map((text, i) => ({ n: i + 1, text, section: "기록", in_code: false, history: false, heading: false })) });
+  const docs = [
+    mk("decisions.md", "decision-log", ["- D40 운영 환경에서는 시험 모드를 끈다.", "- **D41** 끝난 항목도 목록에 남긴다.", "  - D42 들여 쓴 줄은 정의가 아니다.", "- P38 순서를 어떻게 할까요?"]),
+    mk("spec.md", "spec", ["- D43 spec의 목록 줄은 정의가 아니다.", "근거는 D40·D41·D42·D43·P38"]),
+  ];
+  const profile = { id_patterns: { decision: "D\\d{1,2}", "open-question": "P\\d{1,2}" } };
+  const ids = extractIds(docs, profile);
+  assert.deepEqual(Object.keys(ids.definitions).sort(), ["D40", "D41", "P38"]);
+  assert.deepEqual(ids.undefined_references.map((u) => u.id).sort(), ["D42", "D43"]);
+});

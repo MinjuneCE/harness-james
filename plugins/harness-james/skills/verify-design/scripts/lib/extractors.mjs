@@ -69,7 +69,7 @@ function normalizeId(text, full) {
   return { id: text.replace(/\s+/g, " "), qualifier: null };
 }
 
-function isDefinitionLine(line, id) {
+function isDefinitionLine(doc, line, id) {
   if (line.in_code) return false;
   const t = line.text;
   if (line.heading) return stripMd(t).startsWith(id);
@@ -79,7 +79,9 @@ function isDefinitionLine(line, id) {
   if (lm) {
     const body = lm[1];
     const re = new RegExp(`^(?:\\*\\*|\`)?${escapeRe(id)}(?:\\*\\*|\`)?\\s*(?:[:：.)]|\\*\\*|\\s—|\\s-\\s|$)`);
-    return re.test(body);
+    if (re.test(body)) return true;
+    // decision-log 양식(decisions.md)은 줄 머리 목록 "- D40 본문"이 정의다
+    return doc.role === "decision-log" && /^[-*]\s/.test(t) && new RegExp(`^(?:\\*\\*)?${escapeRe(id)}(?:\\*\\*)?\\s+\\S`).test(body);
   }
   return false;
 }
@@ -104,7 +106,7 @@ export function extractIds(docs, profile) {
       if (h.start < lastEnd) continue;
       lastEnd = h.end;
       const { id, qualifier } = normalizeId(h.text, h.k.full);
-      mentions.push({ id, qualifier, kind: h.k.kind, ref_only: h.k.ref_only, pattern_index: h.k.index, doc, line, def: !h.k.ref_only && isDefinitionLine(line, id) });
+      mentions.push({ id, qualifier, kind: h.k.kind, ref_only: h.k.ref_only, pattern_index: h.k.index, doc, line, def: !h.k.ref_only && isDefinitionLine(doc, line, id) });
     }
   }
 
