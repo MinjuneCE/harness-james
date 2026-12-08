@@ -1,6 +1,6 @@
 # harness-james
 
-james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스예요. 레포 자체가 마켓플레이스이고, 플러그인 5개가 들어 있어요. 최근에 바뀐 것은 아래 "0.9.1에서 바뀐 것"과 "0.9.0에서 바뀐 것"에 있어요.
+james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스예요. 레포 자체가 마켓플레이스이고, 플러그인 5개가 들어 있어요. 최근에 바뀐 것은 아래 "0.9.2에서 바뀐 것"과 "0.9.1에서 바뀐 것"에 있어요.
 
 ## 이 레포가 보여 주는 것
 
@@ -46,6 +46,20 @@ james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스�
 | `collab-board` | mod | 오른쪽 칸 "게시판" 탭: pane-collab 공용 게시판(`.loop/collab/board.jsonl`)의 진행 중인 일, 최근 끝난 일, 전체 목록, 역할별 처리 현황을 보여 줘요(읽기만). 역할·옛 이름은 `.loop/collab/config.json`을 따라요. `/board`로 열고 닫고, `/board <상태\|역할>`로 걸러요. 0.9.0 마켓플레이스에 더했어요. |
 | `code-conventions` | 문서 + 스킬 `install` | 프로젝트에 묶이지 않은 코드 컨벤션(공통 S·V·T·K·C·X, 서버 B, 화면 코드 F)과 요약을 설정 폴더에 깔아 파일 종류마다 자동으로 읽히게 해요. 스택 문서는 예시 둘(Java·Spring, UI 확장)만 있어요. |
 
+## 0.9.2에서 바뀐 것
+
+새 스킬은 없어요. 결정 번호를 읽는 두 검사기(decision-check, verify-design), collab-board의 칩 줄 셈, skill-check의 실행 기록 이름을 고쳤어요.
+
+- **decision-check가 '결정명세' 번호를 다른 체계로 봐요:** `결정명세 D4`처럼 바로 앞에 "결정명세"가 붙은 번호는 `회의록 D6`처럼 이 기록의 번호로 세지 않아요. sdd-write 규칙의 예외 문장도 같이 맞췄어요.
+- **'이전 기록' 줄의 범위를 모두 읽어요:** `(D1~D40, D46~D52)`처럼 범위가 여럿이면 모두 아는 번호로 쳐요. 0.9.1까지는 첫 범위만 읽어서, 뒤 범위의 번호를 인용하면 `unknown-cite`가 났어요. 범위와 함께 적은 낱개 번호는 그 번호 하나예요.
+- **링크한 기록 파일의 대체도 봐요:** '이전 기록' 줄에 마크다운 링크로 적은 기록 파일(이 기록 파일 기준 상대 경로)을 읽어, 그 파일의 `대체:` 줄도 대체로 쳐요.
+  - 그 기록에서 대체된 번호만 가리키는 문서 줄은 `stale-cite`가 돼요.
+  - 그 기록이 이 파일의 결정을 대체했으면, 그 결정은 유효한 결정(표, `--current`)에서 빠져요.
+  - 링크한 파일을 읽지 못하면 WARN `prior`가 나와요.
+- **verify-design이 decisions.md의 정의 줄을 알아봐요:** 역할이 `decision-log`인 문서에서는 들여 쓰지 않은 목록 줄 `- D40 본문`·`- **D41** 본문`을 정의로 읽어요. 0.9.1까지는 decision-log 양식으로 적은 결정을 정의로 찾지 못해서, "정의 없는 참조"와 범위 어긋남이 많이 났어요.
+- **collab-board 0.2.2:** 거르기 칩이 차지할 줄 수를 엔진이 그리는 모양대로 세요. 칩은 `N: 이름`, 고른 칩은 `N: [이름]`이고, 단축키가 없는 열 번째 칩부터는 이름만 그려져요. 칩 사이는 한 칸이에요. 0.2.1은 칩마다 "이름 + 5칸"으로 세어서 줄 수를 실제보다 많게 잡을 때가 있었고, 그만큼 목록에 쓸 줄이 줄어 빈 줄이 남았어요.
+- **skill-check 실행 기록이 덮어써지던 것:** 기록 이름이 초 단위라서, 같은 1초 안에 같은 스킬을 두 번 검사하면 두 번째 기록(`~/.claude/skill-check/runs/`)이 첫 번째를 덮어썼어요. 이제 초 뒤에 `.2`, `.3`을 붙여 따로 남겨요(`20261208-114012.2-good-skill.json`). 이 때문에 가끔 실패하던 시험도 고쳤어요.
+
 ## 0.9.1에서 바뀐 것
 
 새 스킬은 없고, 문서 문장과 훅·mod를 고쳤고 pane-collab에 양식 하나를 더했어요.
@@ -78,7 +92,7 @@ james가 쓰는 Claude Code 하네스를 묶은 플러그인 마켓플레이스�
 - **Node 18 이상이 PATH에 있어야 해요.** 훅과 스킬 스크립트가 모두 `node`로 돌아요.
   - layout-check, learn-viz, learn-ste의 퀴즈 페이지 검사(`quiz-page-check`)는 **Node 22 이상**이에요(내장 `WebSocket`).
   - 가드 훅 7개는 모두 `onFailure: block`이에요(아래 "훅이 하는 일"). node를 PATH에서 못 찾으면 **그 맥의 모든 세션에서** Bash 호출과 SendMessage가 막히고, verify-guard가 걸린 Read·Edit·Grep 등도 막혀요.
-- **Claude Code 2.1.295 이상**(`onFailure` 필요). 0.9.0은 2.1.335에서 시험했어요(0.9.1의 시험 묶음은 2.1.336). work-trace·context-band는 mod API를 써서 최신판이 필요해요. work-trace 0.4.0부터는 **2.1.326 이상**이어야 떠요(`tool.judge`·`tool.run` 이벤트를 써요. 그보다 낮으면 모듈이 통째로 거부돼요).
+- **Claude Code 2.1.295 이상**(`onFailure` 필요). 0.9.0은 2.1.335에서 시험했어요(시험 묶음은 0.9.1이 2.1.336, 0.9.2가 2.1.339). work-trace·context-band는 mod API를 써서 최신판이 필요해요. work-trace 0.4.0부터는 **2.1.326 이상**이어야 떠요(`tool.judge`·`tool.run` 이벤트를 써요. 그보다 낮으면 모듈이 통째로 거부돼요).
 - git, gh(`pr-verify`의 `pr:N` 대상, 훅이 보는 명령).
 - **herdr**(pane-lead용). pane-lead는 herdr pane 안에서만 동작해요. herdr의 에이전트 상태 훅은 herdr가 관리하고 이 플러그인에는 없어요.
 - gitleaks(선택). skill-check 비밀값 검사에 써요. 없으면 정규식 검사로 대신해요. skill-check는 `python3`·`bash`가 있으면 대상의 .py·.sh 문법도 봐요.
@@ -263,6 +277,7 @@ node "$(ls -d ~/.claude/plugins/cache/*/harness-james/*/ | tail -1)skills/pane-l
 - **짧은 이름이 모호할 때:** 플러그인 스킬은 `/harness-james:<스킬>`이 정식 이름이에요. 같은 이름의 사용자·프로젝트 스킬이 없으면 `/<스킬>`도 돼요. 같은 이름이 있으면 접두어를 붙여요. 에이전트는 항상 `harness-james:<에이전트>`로 불러야 해요(스킬 `agent:`에 짧은 이름을 쓰면 오류 없이 다른 에이전트로 떨어져요).
 - 플러그인 이름 `harness-james`는 코드(skill-check·pr-verify·verify-design의 에이전트 참조, `verdict.mjs`, `deep.mjs`)에 박혀 있어요. 이름을 바꾸면 그곳들도 같이 바꿔야 하고, 테스트가 어긋남을 잡아요.
 - **mod 훅이 건너뛰어지는 환경:** 다른 플러그인이 맨 바깥 단계에 앉아 `classic.*`와 `session.compact` 이벤트에서 사용자 mod의 훅을 건너뛰는 환경이 있어요. work-trace 0.4.0과 context-band 0.1.3부터는 도구 실행 시간·실패, 자동 판정과 거부, 확인 창 대기를 건너뛰어지지 않는 이벤트(`tool.judge`, `tool.run`, `tool.call`)에서 얻어요. `classic.StopFailure`와 `session.compact` 두 훅은 남아 있어서, 그런 환경에서는 API 오류로 멈출 때와 압축 때 "hook was skipped" 알림이 세션마다 한 번 뜨고, 그 정보는 추정으로 채워져요.
+- **0.9.2에서 재지 않은 것:** 0.9.2도 시험 묶음과 `claude plugin validate`만 돌렸어요. collab-board의 칩 줄 수는 엔진 문서에 적힌 plain 단추 모양대로 손으로 센 값과 맞춰 봤고, 실제 화면에서 다시 재지는 않았어요.
 - **0.9.1에서 재지 않은 것:** 0.9.1은 시험 묶음과 `claude plugin validate`만 돌렸어요. `--plugin-dir` 실측과 실제 설치는 다시 하지 않았고, context-band의 새 표시는 `claude plugin test`로만 봤어요.
 - **0.9.0에서 재지 않은 것:**
   - 실제 설치본(캐시 경로 `~/.claude/plugins/cache/…/0.9.0/`)에서의 새 스킬 허용 규칙, memory-guard 훅 경로, collab-board 로드. 모두 `--plugin-dir`에서만 확인했어요.
