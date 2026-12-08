@@ -216,14 +216,23 @@ export function shrink(out) {
   return out;
 }
 
-export function writeRunLog(result, name) {
+// 기록 이름은 `YYYYMMDD-HHMMSS-<스킬>.json`이다. 같은 초에 같은 스킬을 다시 검사하면 앞 기록을 덮어쓰지 않고
+// 초 뒤에 `.2`, `.3` …을 붙인다(`YYYYMMDD-HHMMSS.2-<스킬>.json`). 파일은 없을 때만 만든다(wx).
+export function writeRunLog(result, name, now = new Date()) {
   const dir = process.env.SKILL_CHECK_RUNS_DIR || path.join(expandHome('~'), '.claude', 'skill-check', 'runs');
-  const d = new Date();
+  const d = now;
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   const safe = String(name || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 64);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${stamp}-${safe}.json`);
-  fs.writeFileSync(file, JSON.stringify(result, null, 2));
-  return file;
+  const body = JSON.stringify(result, null, 2);
+  for (let n = 1; ; n += 1) {
+    const file = path.join(dir, `${stamp}${n === 1 ? '' : `.${n}`}-${safe}.json`);
+    try {
+      fs.writeFileSync(file, body, { flag: 'wx' });
+      return file;
+    } catch (e) {
+      if (e.code !== 'EEXIST' || n >= 99) throw e;
+    }
+  }
 }

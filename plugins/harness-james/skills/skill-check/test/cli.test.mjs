@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runCli, makeSkill, goodFiles, TMP, RUNS, HOME } from './helpers.mjs';
+import { writeRunLog } from '../lib/check.mjs';
 
 test('없는 경로', () => {
   const r = runCli(['rules', path.join(TMP, 'nope')]);
@@ -87,7 +88,7 @@ test('claude CLI가 없으면 S1은 error, 나머지는 계속', () => {
 test('정상 실행: 기록, --eval, --out, ~ 경로, 상대 경로', () => {
   const d = makeSkill('good-skill', goodFiles());
   const out = path.join(TMP, 'out.json');
-  const before = fs.existsSync(RUNS) ? fs.readdirSync(RUNS).length : 0;
+  const before = new Set(fs.existsSync(RUNS) ? fs.readdirSync(RUNS) : []);
   const rel = path.relative(process.cwd(), d);
   const r = runCli(['rules', rel, '--eval', '--out', out]);
   assert.equal(r.code, 0);
@@ -98,15 +99,33 @@ test('정상 실행: 기록, --eval, --out, ~ 경로, 상대 경로', () => {
   assert.equal(r.json.rubricVersion, '0.2');
   assert.match(r.json.generatedAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
   assert.ok(fs.existsSync(out));
-  const runs = fs.readdirSync(RUNS);
-  assert.equal(runs.length, before + 1);
-  assert.match(runs[runs.length - 1], /^\d{8}-\d{6}-good-skill\.json$/);
-  assert.equal(r.json.runFile, path.join(RUNS, runs[runs.length - 1]));
+  // 새 기록은 실행 전후 목록의 차이로 찾는다. 앞 테스트가 같은 초에 good-skill을 남겼으면 이름에 .2가 붙는다
+  const added = fs.readdirSync(RUNS).filter((f) => !before.has(f));
+  assert.equal(added.length, 1, added.join(', '));
+  assert.match(added[0], /^\d{8}-\d{6}(?:\.\d+)?-good-skill\.json$/);
+  assert.equal(r.json.runFile, path.join(RUNS, added[0]));
   // ~ 해석: SKILL_CHECK_HOME 기준
   const r2 = runCli(['rules', '~/.claude/skills/good-skill']);
   assert.equal(r2.json.ok, true, r2.json.error);
   assert.equal(r2.json.target.scope, 'user');
   void HOME;
+});
+
+test('같은 초에 같은 스킬을 다시 남기면 덮어쓰지 않고 .2, .3을 붙인다', () => {
+  const dir = fs.mkdtempSync(path.join(TMP, 'runs-same-second-'));
+  const saved = process.env.SKILL_CHECK_RUNS_DIR;
+  process.env.SKILL_CHECK_RUNS_DIR = dir;
+  try {
+    const at = new Date(2026, 11, 8, 11, 40, 12);
+    const files = [1, 2, 3].map((n) => writeRunLog({ n }, 'good-skill', at));
+    const names = files.map((f) => path.basename(f));
+    assert.deepEqual(names, ['20261208-114012-good-skill.json', '20261208-114012.2-good-skill.json', '20261208-114012.3-good-skill.json']);
+    assert.deepEqual(files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).n), [1, 2, 3], '앞 기록이 그대로 남는다');
+    assert.deepEqual(fs.readdirSync(dir).sort(), names, '한 스킬의 기록은 이름 순서가 남긴 순서다');
+    assert.equal(path.basename(writeRunLog({ n: 4 }, 'other-skill', at)), '20261208-114012-other-skill.json', '다른 스킬은 붙이지 않는다');
+  } finally {
+    process.env.SKILL_CHECK_RUNS_DIR = saved;
+  }
 });
 
 test('출력은 30KB 이하로 줄인다', () => {
