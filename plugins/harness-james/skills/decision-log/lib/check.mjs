@@ -3,8 +3,9 @@ import { citedNumbers, docCitations, parseDocHeader } from "./parse.mjs";
 const REQUIRED_DOCS = ["spec.md", "plan.md"];
 const TABLE_NOTE = "<!-- decision-check --sync-table이 기록에서 만든 표다. 손으로 고치지 않는다. -->";
 const label = (numbers) => numbers.map((n) => `D${n}`).join(", ");
+export const rangeLabel = (ranges) => ranges.map(([from, to]) => (from === to ? `D${from}` : `D${from}~D${to}`)).join(", ");
 
-export function summarize(ledger) {
+export function summarize(ledger, { priorLedgers = [] } = {}) {
   const byNumber = new Map();
   const duplicates = [];
   for (const d of ledger.decisions) {
@@ -12,18 +13,31 @@ export function summarize(ledger) {
     else byNumber.set(d.n, d);
   }
   const supersededBy = new Map();
-  for (const d of ledger.decisions) {
-    for (const old of d.supersedes) supersededBy.set(old, [...(supersededBy.get(old) || []), d.n]);
+  const supersede = (old, n) => {
+    const by = supersededBy.get(old) || [];
+    if (!by.includes(n)) supersededBy.set(old, [...by, n]);
+  };
+  for (const d of ledger.decisions) for (const old of d.supersedes) supersede(old, d.n);
+  const ownSuperseded = supersededBy.size;
+  const fromPrior = new Set();
+  for (const p of priorLedgers) {
+    for (const d of p.ledger.decisions) {
+      for (const old of d.supersedes) {
+        supersede(old, d.n);
+        fromPrior.add(old);
+      }
+    }
   }
   const prior = ledger.prior;
-  const latest = Math.max(prior ? prior.to : 0, ...byNumber.keys());
-  const known = (n) => byNumber.has(n) || Boolean(prior && n >= prior.from && n <= prior.to);
+  const latest = Math.max(0, ...(prior ? prior.ranges.map(([, to]) => to) : []), ...byNumber.keys());
+  const known = (n) => byNumber.has(n) || Boolean(prior && prior.ranges.some(([from, to]) => n >= from && n <= to));
   const valid = [...byNumber.values()].filter((d) => !supersededBy.has(d.n)).sort((a, b) => b.n - a.n);
   const resolved = new Set(ledger.decisions.flatMap((d) => d.resolves));
   const withdrawn = new Set(ledger.withdrawn || []);
   const openProposals = ledger.proposals.filter((p) => !resolved.has(p.n) && !withdrawn.has(p.n));
   const withdrawnProposals = ledger.proposals.filter((p) => !resolved.has(p.n) && withdrawn.has(p.n));
-  return { byNumber, duplicates, supersededBy, prior, latest, known, valid, openProposals, withdrawnProposals };
+  const priorRead = priorLedgers.length > 0;
+  return { byNumber, duplicates, supersededBy, ownSuperseded, priorSuperseded: fromPrior.size, priorRead, prior, latest, known, valid, openProposals, withdrawnProposals };
 }
 
 export function renderTable(summary) {
@@ -39,18 +53,17 @@ export function renderTable(summary) {
   ];
 }
 
-export function syncTable(text, ledger) {
+export function syncTable(text, ledger, opts) {
   if (!ledger.table) return null;
   const lines = text.split(/\r?\n/);
   const { start, end } = ledger.table;
-  return [...lines.slice(0, start + 1), ...renderTable(summarize(ledger)), ...lines.slice(end)].join("\n");
+  return [...lines.slice(0, start + 1), ...renderTable(summarize(ledger, opts)), ...lines.slice(end)].join("\n");
 }
 
-function ledgerItems(ledger, s) {
+function ledgerItems(ledger, s, priorMissing) {
   const items = [];
-  const superseded = s.supersededBy.size;
-  const scope = [`결정 ${s.byNumber.size}건`, `최신 D${s.latest}`, `대체됨 ${superseded}건`];
-  if (s.prior) scope.push(`이전 기록 D${s.prior.from}~D${s.prior.to}`);
+  const scope = [`결정 ${s.byNumber.size}건`, `최신 D${s.latest}`, `대체됨 ${s.ownSuperseded}건`];
+  if (s.prior) scope.push(`이전 기록 ${rangeLabel(s.prior.ranges)}${s.priorRead ? ` (그 기록의 대체 ${s.priorSuperseded}건)` : ""}`);
   if (s.duplicates.length) {
     items.push({
       level: "FAIL", id: "ledger", target: "", summary: `같은 번호가 두 번 나온다: ${label(s.duplicates.map((d) => d.n))}`,
@@ -58,6 +71,12 @@ function ledgerItems(ledger, s) {
     });
   } else {
     items.push({ level: "PASS", id: "ledger", target: "", summary: scope.join(", "), details: [] });
+  }
+  if (priorMissing.length) {
+    items.push({
+      level: "WARN", id: "prior", target: "", summary: `'이전 기록' 줄에 링크한 기록 파일을 읽지 못해 그 기록의 대체를 모른다: ${priorMissing.join(", ")}`,
+      details: ["경로는 이 기록 파일 기준이다. 파일을 옮겼으면 링크를 고친다"],
+    });
   }
 
   const badRefs = [];
@@ -131,9 +150,9 @@ function docItems(doc, ledger, s, required) {
   return { items, header };
 }
 
-export function evaluate(ledger, docs, { required = REQUIRED_DOCS, existing } = {}) {
-  const s = summarize(ledger);
-  const items = ledgerItems(ledger, s);
+export function evaluate(ledger, docs, { required = REQUIRED_DOCS, existing, priorLedgers = [], priorMissing = [] } = {}) {
+  const s = summarize(ledger, { priorLedgers });
+  const items = ledgerItems(ledger, s, priorMissing);
   const present = existing || new Set(docs.map((d) => d.name));
   const headers = new Map();
   const cited = new Map();

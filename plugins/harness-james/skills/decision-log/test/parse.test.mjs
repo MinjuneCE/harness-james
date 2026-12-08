@@ -14,6 +14,10 @@ test("citations: 다른 번호 체계는 세지 않는다", () => {
   assert.deepEqual(citations("D-05, ID12, D2C, 회의록 D6, DEF-001").singles, []);
 });
 
+test("citations: 결정명세 번호도 다른 체계다", () => {
+  assert.deepEqual(citations("12/7 결정명세 D4, 결정명세 D5·D6은 D40으로").singles, [6, 40]);
+});
+
 test("citedNumbers: 범위를 펼친다", () => {
   assert.deepEqual([...citedNumbers({ singles: [1], ranges: [[3, 5]] })].sort((a, b) => a - b), [1, 3, 4, 5]);
 });
@@ -73,9 +77,17 @@ test("parseLedger: 결정·제안·표·이전 기록을 읽는다", () => {
   assert.deepEqual(ledger.decisions[1].reflects, ["plan.md", "spec.md"]);
   assert.deepEqual(ledger.proposals.map((p) => p.n), [2, 1]);
   assert.deepEqual(ledger.tableRows.map((r) => r.n), [13, 11]);
-  assert.deepEqual(ledger.prior, { from: 1, to: 10 });
+  assert.deepEqual(ledger.prior, { ranges: [[1, 10]], files: ["README.md"] });
   assert.equal(LEDGER.split("\n")[ledger.table.start], "## 지금 유효한 결정");
   assert.equal(LEDGER.split("\n")[ledger.table.end], "## 기록");
+});
+
+test("parseLedger: 이전 기록의 범위를 모두 읽고, 링크한 기록 파일을 적어 둔다", () => {
+  const two = parseLedger("이전 기록: [요구사항 결정 기록](../../requirements/sample/decisions.md#기록)과 [기능 001 결정 기록](../001-sample/decisions.md) (D1~D61, D67~D78)\n");
+  assert.deepEqual(two.prior, { ranges: [[1, 61], [67, 78]], files: ["../../requirements/sample/decisions.md", "../001-sample/decisions.md"] });
+  assert.deepEqual(parseLedger("이전 기록: README.md (~D188)\n").prior, { ranges: [[1, 188]], files: ["README.md"] });
+  assert.deepEqual(parseLedger("이전 기록: 옛 묶음 (D1~D9, D12)\n").prior, { ranges: [[1, 9], [12, 12]], files: [] });
+  assert.deepEqual(parseLedger("이전 기록: [옛 위키](https://example.com/wiki.md) (D1~D3)\n").prior.files, []);
 });
 
 test("parseLedger: 들여쓰지 않은 문단 뒤의 하위 줄은 결정에 붙지 않는다", () => {

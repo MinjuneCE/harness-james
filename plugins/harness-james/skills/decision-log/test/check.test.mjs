@@ -74,6 +74,44 @@ test("기록에 없는 번호 인용은 WARN, 이전 기록 범위 안의 번호
   assert.match(pick(items, "ledger")[0].summary, /이전 기록 D1~D10/);
 });
 
+test("이전 기록 범위가 여럿이면 모두 아는 번호다(D1~D61, D67~D78)", () => {
+  const text = `이전 기록: 요구사항 결정 기록 (D1~D61, D67~D78)\n\n${ledgerOf("- D79 일흔아홉\n- D62 예순둘\n")}`;
+  const items = run(text, [doc("spec.md", "~D79", "(D62) (D67) (D71) (D76) (D79)")]);
+  assert.deepEqual(pick(items, "unknown-cite", "spec.md"), []);
+  assert.match(pick(items, "ledger")[0].summary, /최신 D79, .*이전 기록 D1~D61, D67~D78/);
+  assert.deepEqual(pick(run(text, [doc("spec.md", "~D79", "(D64)")]), "unknown-cite", "spec.md")[0].summary.match(/D\d+/g), ["D64"]);
+});
+
+const REQ = ledgerOf("- D67 알림은 메일로 보낸다\n  - 대체: D49\n- D49 알림 수단은 보류한다\n- D47 버튼은 목록 카드에 둔다\n");
+
+test("이전 기록 파일의 대체도 안다: 대체된 번호만 가리키는 줄은 stale-cite, 대체한 번호를 함께 적은 줄은 넘어간다", () => {
+  const text = `이전 기록: [요구사항 결정 기록](../req/decisions.md) (D1~D61, D67~D78)\n\n${ledgerOf("- D79 일흔아홉\n")}`;
+  const priorLedgers = [{ file: "../req/decisions.md", ledger: parseLedger(REQ) }];
+  const plan = doc("plan.md", "~D79", "보류(D49)\n수단은 메일(D49 → D67)\n버튼(D47)\n(D79)");
+  const items = evaluate(parseLedger(text), [plan], { priorLedgers }).items;
+  const [stale] = pick(items, "stale-cite", "plan.md");
+  assert.equal(stale.details.length, 1, stale.details.join("\n"));
+  assert.match(stale.details[0], /^plan\.md:\d+ D49 \(대체한 결정: D67\)$/);
+  assert.match(pick(items, "ledger")[0].summary, /대체됨 0건, 이전 기록 D1~D61, D67~D78 \(그 기록의 대체 1건\)/);
+  assert.deepEqual(pick(evaluate(parseLedger(text), [plan]).items, "stale-cite", "plan.md"), [], "기록 파일을 읽지 않으면 그 대체는 모른다");
+});
+
+test("이전 기록 파일이 대체한 이 기록의 결정은 유효한 결정에서 빠진다", () => {
+  const prior = ledgerOf("- D70 일흔\n  - 대체: D63\n");
+  const text = `이전 기록: [요구사항](../req/decisions.md) (D1~D61, D67~D78)\n\n${ledgerOf("- D63 예순셋\n- D62 예순둘\n")}`;
+  const { summary } = evaluate(parseLedger(text), [], { priorLedgers: [{ file: "../req/decisions.md", ledger: parseLedger(prior) }] });
+  assert.deepEqual(summary.valid.map((d) => d.n), [62]);
+});
+
+test("이전 기록 줄에 링크한 파일이 없으면 WARN prior", () => {
+  const text = `이전 기록: [요구사항](../req/decisions.md) (D1~D9)\n\n${ledgerOf("- D10 열\n")}`;
+  const items = run(text, [], { priorMissing: ["../req/decisions.md"] });
+  const [prior] = pick(items, "prior");
+  assert.equal(prior.level, "WARN");
+  assert.match(prior.summary, /\.\.\/req\/decisions\.md/);
+  assert.deepEqual(pick(run(text, []), "prior"), []);
+});
+
 test("이전 기록만 있어도 최신 번호가 된다", () => {
   const items = run("# 결정 기록\n\n이전 기록: README.md (D1~D60)\n", [doc("plan.md", "~D40"), doc("spec.md", "~D60")]);
   assert.match(pick(items, "header", "plan.md")[0].summary, /D40까지 반영, 최신 D60 \(20건 뒤\)/);

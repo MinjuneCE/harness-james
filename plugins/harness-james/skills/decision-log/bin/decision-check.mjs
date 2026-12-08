@@ -4,9 +4,9 @@
 //   종료 코드: 0 FAIL 없음(WARN은 있을 수 있음), 1 FAIL 있음, 2 인자 오류·기록 파일 없음·쓰기 거절
 //   --sync-table은 프로젝트 폴더(CLAUDE_PROJECT_DIR, 없으면 현재 폴더) 안의 기록만 고친다(DECISION_CHECK_EXTRA_WRITE_ROOT는 시험용).
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { parseLedger } from "../lib/parse.mjs";
-import { evaluate, summarize, syncTable } from "../lib/check.mjs";
+import { evaluate, rangeLabel, summarize, syncTable } from "../lib/check.mjs";
 
 const USAGE = "사용: decision-check.mjs <기능 폴더> [--ledger <파일>] [--current | --sync-table] [--verbose]";
 const FLAGS = new Set(["--current", "--sync-table", "--verbose"]);
@@ -47,9 +47,21 @@ const started = Date.now();
 const ledgerText = readFileSync(ledgerPath, "utf8");
 const ledger = parseLedger(ledgerText);
 
+const priorLedgers = [];
+const priorMissing = [];
+for (const file of ledger.prior ? ledger.prior.files : []) {
+  try {
+    const path = realpathSync(resolve(dirname(ledgerPath), file));
+    if (path !== realpathSync(ledgerPath)) priorLedgers.push({ file, ledger: parseLedger(readFileSync(path, "utf8")) });
+  } catch {
+    priorMissing.push(file);
+  }
+}
+const priorOpts = { priorLedgers, priorMissing };
+
 if (flags.has("--current")) {
-  const s = summarize(ledger);
-  if (s.prior) console.log(`이전 기록 D${s.prior.from}~D${s.prior.to}는 이 목록에 없다(기록 파일의 '이전 기록' 줄 참조)`);
+  const s = summarize(ledger, priorOpts);
+  if (s.prior) console.log(`이전 기록 ${rangeLabel(s.prior.ranges)}는 이 목록에 없다(기록 파일의 '이전 기록' 줄 참조)`);
   for (const d of s.valid) console.log(`D${d.n}  ${d.text}${d.reflects.length ? `  [${d.reflects.join(", ")}]` : ""}`);
   console.log(`유효한 결정 ${s.valid.length}건 · 최신 D${s.latest} · 다음 번호 D${s.latest + 1}`);
   process.exit(0);
@@ -59,7 +71,7 @@ if (flags.has("--sync-table")) {
   if (!writable(ledgerPath)) fail(`프로젝트 폴더(${PROJECT_ROOT}) 밖의 기록은 고치지 않는다: ${ledgerPath}`);
   const duplicates = summarize(ledger).duplicates;
   if (duplicates.length) fail(`같은 번호가 두 번 나와 표를 만들지 않는다: ${duplicates.map((d) => `D${d.n}(${d.line}줄)`).join(", ")}`);
-  const next = syncTable(ledgerText, ledger);
+  const next = syncTable(ledgerText, ledger, priorOpts);
   if (next === null) fail("'지금 유효한 결정' 절이 없다. `## 지금 유효한 결정` 제목을 먼저 넣는다");
   if (next === ledgerText) {
     console.log("표는 이미 기록과 같다");
@@ -81,7 +93,7 @@ for (const file of reflected) {
   }
 }
 const docs = names.map((name) => ({ name, text: readFileSync(join(root, name), "utf8") }));
-const { items } = evaluate(ledger, docs, { existing });
+const { items } = evaluate(ledger, docs, { existing, ...priorOpts });
 
 const shown = flags.has("--verbose") ? items : items.filter((it) => it.level !== "PASS" || it.id === "ledger" || it.id === "header");
 for (const it of shown) {

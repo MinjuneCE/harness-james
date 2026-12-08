@@ -3,7 +3,7 @@ const BEFORE = "(?<![A-Za-z0-9_])";
 const AFTER = "(?![A-Za-z0-9_])";
 const RANGE = new RegExp(`${BEFORE}D(\\d{1,4})(?:\\s*[~∼–—]\\s*|-)D(\\d{1,4})${AFTER}`, "g");
 const SINGLE = new RegExp(`${BEFORE}D(\\d{1,4})${AFTER}`, "g");
-const OTHER_NUMBERING = /회의록\s*$/;
+const OTHER_NUMBERING = /(?:회의록|결정명세)\s*$/;
 const MAX_RANGE = 500;
 const TOP_BULLET = new RegExp(`^[-*]\\s+\\**([DP])(\\d{1,4})\\**${AFTER}[\\s.:：—-]*(.*)$`);
 const SUB_BULLET = /^\s+[-*]\s+\**(일부 대체|대체|반영|제안)\**\s*[:：]\**\s*(.*)$/;
@@ -15,6 +15,9 @@ const WITHDRAWN = /^거둔 제안\s*[:：](.*)$/;
 const PROPOSAL = /(?<![A-Za-z0-9_])P(\d{1,4})(?![A-Za-z0-9_])/g;
 const DOC_HEADER = /반영한 결정\**\s*[:：]\**\s*(.*)$/;
 const FILE_REF = /[A-Za-z0-9_.\/-]+\.(?:md|ya?ml|json|graphql|sql|mjs)(?![A-Za-z0-9_])/g;
+const MD_LINK = /\[[^\]]*\]\(\s*<?([^)>\s]+)>?\s*\)/g;
+const BARE_MD = /(?<![^\s(:：])[^\s()[\]<>]+\.md(?![^\s),.;:#])/g;
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const DOC_HEADER_WITHIN = 40;
 
 export function maskNonProse(text) {
@@ -67,6 +70,26 @@ export function citedNumbers({ singles, ranges }) {
   return all;
 }
 
+function decodePath(path) {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
+export function priorFiles(text) {
+  const linked = [...text.matchAll(MD_LINK)].map((m) => m[1]);
+  const found = linked.length ? linked : text.match(BARE_MD) || [];
+  const files = found.map((f) => decodePath(f.replace(/#.*$/, ""))).filter((f) => f.endsWith(".md") && !URL_SCHEME.test(f));
+  return [...new Set(files)];
+}
+
+function priorRanges({ singles, ranges }) {
+  if (!ranges.length) return singles.length ? [[1, Math.max(...singles)]] : [];
+  return [...ranges, ...singles.map((n) => [n, n])].sort((a, b) => a[0] - b[0]);
+}
+
 export function parseLedger(text) {
   const lines = maskNonProse(text);
   const ledger = { decisions: [], proposals: [], withdrawn: [], tableRows: [], table: null, prior: null };
@@ -90,9 +113,8 @@ export function parseLedger(text) {
     }
     const prior = PRIOR.exec(line);
     if (prior && !ledger.prior) {
-      const cited = citations(prior[1]);
-      if (cited.ranges.length) ledger.prior = { from: cited.ranges[0][0], to: cited.ranges[0][1] };
-      else if (cited.singles.length) ledger.prior = { from: 1, to: Math.max(...cited.singles) };
+      const ranges = priorRanges(citations(prior[1]));
+      if (ranges.length) ledger.prior = { ranges, files: priorFiles(prior[1]) };
       return;
     }
     const withdrawn = !inTable && WITHDRAWN.exec(line);
