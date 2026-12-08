@@ -330,17 +330,17 @@ function roleLine(els: Els, r: RoleRow, cols: number, suffixW: number, roleW: nu
   )
 }
 
-/** 거르기 칩이 차지할 줄 수(칩 하나 = `N:` + 이름 + 사이 한 칸). */
-export function chipRowsFor(cols: number, filters: readonly Filter[] = FILTERS): number {
+/** 거르기 칩이 차지할 줄 수. 엔진은 plain 단추를 `N: 이름`으로 그리고(고른 칩은 `N: [이름]`), 단축키가 없는 칩은 이름만 그린다. 칩 사이는 한 칸. */
+export function chipRowsFor(cols: number, filter: BoardFilter, filters: readonly Filter[] = FILTERS): number {
   let rows = 1
   let w = 0
   for (const f of filters) {
-    const cw = cellWidth(f.label) + 5
-    if (w > 0 && w + cw > cols) {
+    const cw = cellWidth(f.hotkey === undefined ? f.label : `${f.hotkey}: ${f.label}`) + (f.id === filter ? 2 : 0)
+    if (w > 0 && w + 1 + cw > cols) {
       rows += 1
       w = 0
     }
-    w += cw
+    w += (w > 0 ? 1 : 0) + cw
   }
   return rows
 }
@@ -375,7 +375,7 @@ export function renderPane(els: Els, m: Model, f: Frame, act: Act, out: Drawn): 
   const recent = m.recent.slice(0, RECENT_MAX)
   const filters = filtersFor(m.roles.map(r => r.role))
   const chipRow = chips(els, f.filter, act, filters)
-  const chipRows = chipRowsFor(cols, filters)
+  const chipRows = chipRowsFor(cols, f.filter, filters)
   // 머리·요약·카드 머리(3) + 끝난 일(1+n) + 목록 머리(1, 펼치면 + 거르기, 접으면 + 빈 줄 1) + 역할(1+4)
   const fixed = 3 + 1 + recent.length + 1 + (f.isListOpen ? chipRows : 1) + 1 + m.roles.length
   const listWant = f.isListOpen ? LIST_MIN : 0

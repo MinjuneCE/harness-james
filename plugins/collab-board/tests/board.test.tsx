@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 import { agentStates, buildModel, cellWidth, cleanTitle, fold, foldSteps, roleOf, when, wrapCells } from '../hooks/board'
 import { collabConfig, parseConfig } from '../hooks/config'
 import { wordsFor } from '../hooks/register'
-import { barCells, filtersFor, listHead, listPosition, stepRoom } from '../hooks/view'
+import { barCells, chipRowsFor, filtersFor, listHead, listPosition, stepRoom } from '../hooks/view'
 import { BOARD_TEXT, CONFIG_TEXT, HERDR_TEXT, PROJECTS_TEXT } from './fixtures'
 import { CONFIG, NOW, PANE, ROOT, append, textRender, world } from './kit'
 
@@ -325,4 +325,17 @@ test('게시판 자료: 목록 머리의 건수와 위치 표시의 전체 수�
   expect(text).toMatch(/게시판 전체 목록 · 끝남 30건 \(전체 33\)/)
   expect(text).toMatch(/–30 \/ 30/)
   await ui.unmount()
+})
+
+test('거르기 칩 줄 수는 엔진의 plain Button 꼴대로 센다: 칩 `N: 이름`, 고른 칩 `N: [이름]`, 단축키 없는 칩은 이름만, 칩 사이 한 칸', async () => {
+  const five = filtersFor(collabConfig().roles)
+  expect(chipRowsFor(75, 'all', five), '기본 다섯 역할: 칩 아홉 개가 75칸에 한 줄').toBe(1)
+  expect(chipRowsFor(74, 'all', five)).toBe(2)
+  expect(chipRowsFor(75, 'pm', five), '고른 칩의 [ ]는 어느 칩이든 2칸').toBe(1)
+  expect(chipRowsFor(40, 'all', five), '40칸: 전체~끝남 / impl~infra / pm').toBe(3)
+  expect(chipRowsFor(30, 'all', five)).toBe(3)
+  const ten = filtersFor([...collabConfig().roles, 'design', 'ops', 'data', 'docs', 'sec'])
+  expect(ten.filter(f => f.hotkey === undefined).map(f => f.id), '단축키는 9까지').toEqual(['design', 'ops', 'data', 'docs', 'sec'])
+  expect(chipRowsFor(100, 'all', ten), '단축키 없는 칩은 `N: ` 없이 이름만').toBe(1)
+  expect(chipRowsFor(99, 'all', ten)).toBe(2)
 })
